@@ -1,0 +1,233 @@
+@import "tailwindcss" source(".");
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 36px;
+  --text-4xl: 36px;
+  --text-4xl--line-height: 40px;
+  --font-display: "PingFang TC", "Microsoft JhengHei", ui-monospace, system-ui, sans-serif;
+  --font-body: "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+}
+
+:root {
+  color-scheme: dark;
+  --bg: #26242f;
+  --bg-deep: #1c1a23;
+  --surface: #35323f;
+  --surface-2: #444050;
+  --text: #f6f1e6;
+  --dim: #bdb6c4;
+  --border: #211e29;
+  --accent: #e3c98f;
+  --on-accent: #3d2f16;
+  --vermillion: #c0786a;
+  --mint: #8fb8a4;
+  --pink: #d9b3ba;
+  --radius: 10px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface-2);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+html, body, [data-generated-space-root], .hatch-space-root {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.hatch-space-root {
+  height: 100dvh;
+}
+
+/* The standalone OneScreen and OneScreen.Fill wrappers are plain divs. */
+@layer base {
+  .hatch-space-root > div:first-child {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+
+  .hatch-space-root > div:first-child > .relative.min-h-0 {
+    flex: 1;
+  }
+}
+
+body {
+  font-family: var(--font-body);
+  background: var(--bg);
+  /* 宿主底部導覽列預留區也鋪街道圖（圖由 App 設定），不留平黑空帶 */
+  background-size: cover;
+  background-position: 50% 100%;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+button {
+  touch-action: manipulation;
+}
+
+/* 手機：輸入框字級至少 16px，避免 iOS 聚焦時自動放大畫面 */
+@media (max-width: 639px) {
+  input, select, textarea {
+    font-size: 16px !important;
+  }
+}
+
+@layer base {
+  button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
+    min-height: 2.25rem;
+  }
+}
+
+/* 觸控裝置（手機/iPad）所有按鈕至少 44×44px：sm:/lg: 的縮小樣式是給
+   滑鼠的，iPad 寬度落在 sm/lg 卻是手指在點，不能跟著縮。
+   min-height/min-width 會蓋過 h-7/w-7 這類固定尺寸，版面靠 flex-wrap
+   與捲動吸收，不讓任何一顆按鈕小到按不準。 */
+@media (pointer: coarse) {
+  button, [role="button"], summary, select,
+  input:not([type="checkbox"], [type="radio"], [type="range"]) {
+    min-height: 44px;
+  }
+  button, [role="button"], summary {
+    min-width: 44px;
+  }
+  input[type="range"] {
+    min-height: 44px;
+  }
+}
+
+/* ---- cute pixel UI: chunky dark outline + hard offset shadow ---- */
+.pixel-panel {
+  border: 2.5px solid #211e29;
+  border-radius: 12px;
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.20), 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+.pixel-chip {
+  border: 2px solid #211e29;
+  border-radius: 8px;
+  box-shadow: 0 2px 7px rgba(0, 0, 0, 0.32);
+}
+.pixel-btn {
+  border: 2.5px solid #211e29;
+  border-radius: 12px;
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.22), 0 4px 12px rgba(0, 0, 0, 0.38);
+}
+.pixel-btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.25), 1px 1px 0 rgba(0, 0, 0, 0.4);
+}
+.pixel-title {
+  font-family: var(--font-display);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-shadow: 1.5px 1.5px 0 rgba(24, 20, 32, 0.85);
+}
+.pixel-scene svg {
+  image-rendering: pixelated;
+}
+.pixel-dither {
+  background-image:
+    repeating-conic-gradient(rgba(255, 255, 255, 0.05) 0% 25%, transparent 0% 50%);
+  background-size: 8px 8px;
+}
+
+@keyframes pop-in {
+  0% { transform: scale(0.82) translateY(14px); opacity: 0; }
+  60% { transform: scale(1.04) translateY(-3px); opacity: 1; }
+  100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+.anim-pop-in { animation: pop-in 0.32s steps(6, end) both; }
+
+/* 開場主視覺 loading：緩慢推近，等待不呆板 */
+@keyframes key-visual-zoom {
+  from { transform: scale(1.07); }
+  to { transform: scale(1); }
+}
+.anim-key-visual { animation: key-visual-zoom 7s ease-out both; }
+
+/* 補給條件達成 / 叫賣量條 90% 以上：像素感脈衝提示，不寫文字也看得懂 */
+@keyframes tactic-ready {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.18); }
+}
+.anim-tactic-ready { animation: tactic-ready 0.9s steps(2, end) infinite; }
+
+/* ---- night-market scene animation (stepped = pixel feel) ---- */
+@keyframes bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+@keyframes steam-rise {
+  0% { transform: translateY(0) scale(0.7); opacity: 0; }
+  30% { opacity: 0.75; }
+  100% { transform: translateY(-34px) scale(1.25); opacity: 0; }
+}
+@keyframes bulb-glow {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+@keyframes coin-pop {
+  0% { transform: translateY(0) scale(0.6); opacity: 0; }
+  25% { opacity: 1; }
+  100% { transform: translateY(-44px) scale(1.05); opacity: 0; }
+}
+@keyframes neon-flicker {
+  0%, 100% { opacity: 1; }
+  92% { opacity: 1; }
+  93% { opacity: 0.4; }
+  94% { opacity: 1; }
+  96% { opacity: 0.6; }
+  97% { opacity: 1; }
+}
+@keyframes rain-fall {
+  from { transform: translateY(-12px); }
+  to { transform: translateY(190px); }
+}
+
+.anim-bob { animation: bob 1.2s steps(2, end) infinite; }
+.anim-steam { animation: steam-rise 2.6s steps(8, end) infinite; }
+.anim-bulb { animation: bulb-glow 1.6s steps(2, end) infinite; }
+.anim-coin { animation: coin-pop 1.5s steps(8, end) infinite; }
+.anim-neon { animation: neon-flicker 4s steps(1, end) infinite; }
+.anim-rain { animation: rain-fall 0.85s linear infinite; }
+
+/* 人物動作改由 Character.tsx 分層骨架即時計算（頭/軀幹/雙臂/雙腿），
+   不再用整張圖的 CSS 搖晃動畫。 */
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-bob, .anim-steam, .anim-bulb, .anim-coin, .anim-neon, .anim-rain,
+  .anim-bob-slow, .anim-bell, .anim-flag, .anim-pop-in, .anim-chat-bubble,
+  .anim-tactic-ready, .anim-key-visual {
+    animation: none;
+  }
+}
+
+/* 手機橫向：壓縮 HUD 與面板，場景多留一點 */
+@media (orientation: landscape) and (max-height: 500px) {
+  .pixel-panel { border-radius: 8px; }
+  body { font-size: 14px; }
+}
+
+/* 手機滑桿拇指加大，好拖 */
+input[type="range"] { min-height: 2.75rem; }
+input[type="range"]::-webkit-slider-thumb {
+  width: 30px; height: 30px;
+}
+input[type="range"]::-moz-range-thumb {
+  width: 30px; height: 30px;
+}
