@@ -134,4 +134,4 @@ Dockerfile / docker-compose.yml   一鍵部署
 技術：Bun + React 19 + Three.js + Drizzle ORM + SQLite（bun:sqlite），無任何平台專屬相依。問題回報截圖的 AI 判讀在獨立版停用（不影響遊玩）。
 
 ## 授權
-未授權公開使用。原始碼公開僅供檢視與個人遊玩，遊戲素材與程式碼權利歸作者所有。
+MIT License 開源，見 [LICENSE](LICENSE)。歡迎 Fork 與 Pull Request，見 [CONTRIBUTING.md](CONTRIBUTING.md)。
