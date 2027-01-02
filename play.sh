@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
 set -e
 cd "$(dirname "$0")"
-echo "老闆來一份 - 一鍵啟動"
-echo "啟動後請不要關閉這個視窗，關掉遊戲就停了。"
+echo "Night Market Game - One Click Start"
+echo "Do NOT close this window while playing."
 if ! command -v bun >/dev/null 2>&1; then
-  echo "找不到 Bun，正在安裝（需要網路）..."
+  echo "Bun not found. Installing Bun - internet required..."
   curl -fsSL https://bun.sh/install | bash
   export PATH="$HOME/.bun/bin:$PATH"
 fi
 bun install --frozen-lockfile || bun install
 bun run build
 if [ ! -f client/dist/index.html ]; then
-  echo "[失敗] 建置完成但找不到 client/dist/index.html，首頁會空白。"
+  echo "[FAIL] Build done but client/dist/index.html is missing."
   exit 1
 fi
-echo "啟動伺服器中，等它準備好才開瀏覽器..."
+echo "Starting server, browser opens when ready..."
 PORT=3000 bun ./server/src/http.ts > server.log 2>&1 &
 SERVER_PID=$!
 trap 'kill $SERVER_PID 2>/dev/null || true' EXIT INT TERM
@@ -25,12 +25,12 @@ for i in $(seq 1 60); do
   sleep 0.5
 done
 if [ "$ok" != "1" ]; then
-  echo "[失敗] 伺服器 30 秒內沒有起來，log 如下："
+  echo "[FAIL] Server did not start in 30 seconds. Log:"
   cat server.log || true
-  echo "常見原因：埠 3000 被占用、防火牆擋住。可先開 http://localhost:3000/api/health 檢查。"
+  echo "Common causes: port 3000 in use or firewall. Check http://localhost:3000/api/health"
   exit 1
 fi
-echo "伺服器已就緒，開啟瀏覽器 http://localhost:3000"
+echo "Server ready. Opening http://localhost:3000"
 (command -v open >/dev/null && open http://localhost:3000) || (command -v xdg-open >/dev/null && xdg-open http://localhost:3000) || true
-echo "遊戲運行中。不要關閉這個視窗；要停止遊戲按 Ctrl+C。"
+echo "Game is running. Do NOT close this window. Press Ctrl+C to stop."
 wait $SERVER_PID

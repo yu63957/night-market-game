@@ -1,12 +1,11 @@
-// Client bundle with Bun.build + Tailwind plugin (public packages only).
-import tailwind from "bun-plugin-tailwind";
+// Client bundle with Bun.build only. Tailwind CSS is precompiled into
+// src/theme.compiled.css, so no Tailwind plugin / native binding is
+// needed at install or build time (fixes Windows Bun 1.5 build failure:
+// bun-plugin-tailwind "Attempted to assign to readonly property").
 import { rmSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join, dirname } from "node:path";
 
-// fileURLToPath: on Windows, URL.pathname gives "/C:/..." which breaks
-// Bun.build entrypoints/outdir (build fails or lands in the wrong place,
-// so localhost:3000 serves nothing). Always convert to a real OS path.
 const here = dirname(fileURLToPath(import.meta.url));
 const entry = join(here, "index.html");
 const outdir = join(here, "dist");
@@ -19,7 +18,6 @@ const result = await Bun.build({
   minify: true,
   sourcemap: "none",
   define: { "process.env.NODE_ENV": '"production"' },
-  plugins: [tailwind],
 });
 if (!result.success) {
   for (const log of result.logs) console.error(log);

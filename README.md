@@ -16,6 +16,8 @@
 | ![主畫面](docs/images/main.jpg) | ![備料](docs/images/prep.jpg) | ![地圖](docs/images/map.jpg) |
 
 
+> **2027-01-02g 更新（Windows 修復）**：移除 Tailwind native plugin（Bun 1.5 Windows 建置 `Attempted to assign to readonly property`），CSS 改預先編譯靜態檔，安裝/建置零 native binding；`play.cmd` 改純 ASCII，避免中文亂碼被當指令。請重新下載 ZIP、解壓到新資料夾、雙擊 `play.cmd`，等黑窗顯示 Server ready，不要關黑窗。
+>
 > **2027-01-02e 更新**：22 縣市各有專屬夜市背景（連江石屋藍眼淚、澎湖跨海大橋、台北 101 士林牌樓等），進駐哪個縣市場景就換哪張，地圖有背景預覽與地標說明。
 >
 > **2027-01-02d 更新**：員工手動排休不再被自動排班解除、成長面板背景與體力條修復、開攤設定不自動跳出、36 筆標記圖（225 幀）與白邊第二階段去背（918 幀）同步、第一晚小朋友引導（指引泡泡＋賣出進度＋2x 提前開放）、紫卡特寫人名牌、沒買到不收藏、叫賣即時回饋、左側卡人修復。
