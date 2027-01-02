@@ -130,9 +130,17 @@ type SceneProps = {
   onLiveSold?: (n: number) => void;
   /** 已收藏的客人卡（cardId → 張數），沒收藏過的客人登場時給 NEW 提示 */
   collectedCards?: Record<string, number>;
-  /** 未看過的客人首次登場時通知上層（提示訊息） */
+  /** 未看過且今晚會成功買到的客人首次登場時通知上層（提示訊息）；
+   *  沒被服務到的新客人不會觸發——成功交易才算收藏（2027-01-02） */
   onNewGuest?: (cardId: string) => void;
-  onShoutResult: (converted: number) => void;
+  /** 每一波叫賣的結果：喊到幾位；沒喊到時附原因，上層即時回饋玩家
+   *  （2027-01-02 使用者：叫賣不知道到底有沒有用） */
+  onShoutResult: (r: {
+    converted: number;
+    reason: "converted" | "missed" | "noPasser" | "noStock" | "cap";
+  }) => void;
+  /** 叫賣招來的路人真的買到餐（取餐完成）時通知上層 */
+  onShoutServed?: () => void;
   onFlipTrigger: (reason: string) => void;
   /** 音效事件：點餐完成 / 售完（上層決定播不播） */
   onSfx?: (kind: "order" | "soldout") => void;
@@ -869,6 +877,8 @@ export function Scene(props: SceneProps) {
   }, []);
   const propsRef = useRef(props);
   propsRef.current = props;
+  // 鏡頭特寫中的特殊客人 id（Hd2dStage 回報），頭上掛人名牌
+  const [focusGuestId, setFocusGuestId] = useState<number | null>(null);
   const simRef = useRef<Sim>(freshSim(1));
   const [, force] = useReducer((n: number) => n + 1, 0);
   const lastSkip = useRef(props.skipSignal);
@@ -932,13 +942,16 @@ export function Scene(props: SceneProps) {
       - sim.customers.filter((o) => o.shoutBuyer && o.orderNo === 0
         && o.basket.includes(id)).length;
     let converted = 0;
+    let eligiblePassers = 0;
+    let stockBlocked = false;
     for (const c of sim.customers) {
       if (converted >= 2 || sim.shoutConversions >= 24) break;
       if (c.kind !== "passer" || c.behavior === "jog") continue;
       if (c.x < 8 || c.x > 94 || c.state === "chatStop") continue;
+      eligiblePassers += 1;
       if (hash(c.id * 31 + sim.shoutPresses * 101 + sim.shoutConversions * 7) > chance) continue;
       const dishWithStock = p.menu.find((m) => surplusOf(m.id) > 0);
-      if (!dishWithStock) break; // 備料都被預訂完了，喊也沒東西賣
+      if (!dishWithStock) { stockBlocked = true; break; } // 備料都被預訂完了，喊也沒東西賣
       // 轉成客人：排到隊尾（或等候區最後），先來後到不插隊
       c.kind = "buyer";
       c.behavior = "buy";
@@ -971,7 +984,14 @@ export function Scene(props: SceneProps) {
         c.patience = Math.min(c.maxPatience, c.patience + 4);
       }
     }
-    p.onShoutResult(converted);
+    p.onShoutResult({
+      converted,
+      reason: converted > 0 ? "converted"
+        : sim.shoutConversions >= 24 ? "cap"
+        : eligiblePassers === 0 ? "noPasser"
+        : stockBlocked ? "noStock"
+        : "missed",
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.shoutSignal]);
 
@@ -1198,6 +1218,21 @@ export function Scene(props: SceneProps) {
     if (cur && Math.abs(cur.x - spot.x) < 0.5 && Math.abs(cur.y - spot.y) < 0.5) return;
     if (!cur && Math.abs(cust.x - spot.x) < 0.5 && Math.abs(cust.y - spot.y) < 0.5) return;
     cust.path = [{ x: spot.x, y: spot.y }];
+  }
+
+  /** 離場移除：所有離場路徑終點都在 x=-8 / 108，舊版移除條件卻是
+   *  x>-9 且 x<109——人走到出口就永遠留在場上，備料畫面食客不斷
+   *  補位、舊食客在左側出口疊成一堆（9S25WB：場上 40 人）。
+   *  改為：已到出口且路徑走完的離場者移除；進場中的人（出生點
+   *  x=-10.5~110.5、路徑未走完）不受影響。 */
+  function pruneExited(sim: Sim) {
+    sim.customers = sim.customers.filter((c) => {
+      if (c.x <= -11 || c.x >= 111) return false;
+      const exited = c.path.length === 0
+        && ["leave", "eatWalk", "walkout", "pass"].includes(c.state)
+        && (c.x <= -7.9 || c.x >= 107.9);
+      return !exited;
+    });
   }
 
   function leaveQueue(sim: Sim, cust: Cust, angry: boolean) {
@@ -1615,7 +1650,8 @@ export function Scene(props: SceneProps) {
         const sitters = sim.customers.filter(
           (c) => c.kind === "passer" && (c.state === "sitting" || c.state === "toSeat")).length;
         const cap = Math.min(p.level >= 3 ? 3 : 2, frontSeatSpots(p.level).length);
-        if (sitters < cap) spawnAmbientSitter(sim);
+        // 場上總人數上限：離場移除異常時也不會無限累積（9S25WB）
+        if (sitters < cap && sim.customers.length < 16) spawnAmbientSitter(sim);
       }
       for (const c of sim.customers) {
         if (c.kind === "passer") { updatePasser(sim, c, dt); continue; }
@@ -1627,7 +1663,7 @@ export function Scene(props: SceneProps) {
         moveCust(c, dt);
       }
       syncPartners(sim, dt);
-      sim.customers = sim.customers.filter((c) => c.x > -9 && c.x < 109);
+      pruneExited(sim);
       updateStaffVis(sim, dt);
       return;
     }
@@ -1917,7 +1953,10 @@ export function Scene(props: SceneProps) {
               const basketValue = c.basket.reduce(
                 (a, id) => a + (p.menu.find((m) => m.id === id)?.price ?? 60), 0);
               if (c.shoutBuyer) {
-                // 叫賣客人的收入在結算加成裡算，場上不重複計
+                // 叫賣客人的收入在結算加成裡算，場上不重複計；
+                // 但買到的當下要讓玩家看見叫賣真的有用（2027-01-02）
+                addParticle(c.x, c.y - 19, "coin");
+                p.onShoutServed?.();
               } else if (script && script.orderPlan.length > 0) {
                 const totalValue = script.orderPlan.slice(0, script.served).reduce(
                   (a, plan) => a + plan.items.reduce(
@@ -1971,7 +2010,7 @@ export function Scene(props: SceneProps) {
       if (!(c.state === "eatWalk" && c.timer > 0)) moveCust(c, dt);
     }
     syncPartners(sim, dt);
-    sim.customers = sim.customers.filter((c) => c.x > -9 && c.x < 109);
+    pruneExited(sim);
 
     const prepLeft = (script ? script.prep : p.prepPortions) + p.prepBonus - sim.orderedItems;
     if (prepLeft <= 0 && !sim.soldOutShown) {
@@ -2101,8 +2140,11 @@ export function Scene(props: SceneProps) {
         c.mystery = plan.cardId === "mystery";
         // 未看過的客人登場提示：收藏卡還沒拿到 → NEW 標記 + 閃光爆發，
         // 同一造型今晚只提示第一次登場的那位。
+        // 只標今晚會成功買到的人（idx < served）：沒被服務到的新客人
+        // 不給 NEW、不提示收藏——成功交易才算收藏（2027-01-02 使用者）。
         const p = propsRef.current;
-        if (!c.isNewGuest && !sim.newGuestSeen[plan.cardId]
+        if (c.idx >= script.served) c.isNewGuest = false;
+        if (c.idx < script.served && !c.isNewGuest && !sim.newGuestSeen[plan.cardId]
           && (p.collectedCards?.[plan.cardId] ?? 0) <= 0) {
           sim.newGuestSeen[plan.cardId] = true;
           c.isNewGuest = true;
@@ -2443,8 +2485,11 @@ export function Scene(props: SceneProps) {
         isNewGuest: c.isNewGuest && serving && popAge < 8
           && !["eatWalk", "leave", "walkout", "sitting"].includes(c.state),
         // 紫卡以上（含神秘客暗金）每次出場都拉鏡，已收藏也拉；
-        // 藍/白/綠卡不拉（首次也不拉，2027-01-02 使用者定版）
+        // 藍/白/綠卡不拉（首次也不拉，2027-01-02 使用者定版）。
+        // 劇本未定案前不拉：那時造型是隨機的，特寫人名會對不上；
+        // 叫賣招來的人造型即本人，不受此限。
         focusGuest: serving && c.kind === "buyer"
+          && (p.script !== null || c.shoutBuyer)
           && !["eatWalk", "leave", "walkout", "sitting"].includes(c.state)
           && (c.mystery || (() => {
             const card = GUEST_CARDS.find((g) => g.id === c.lookId);
@@ -2486,10 +2531,13 @@ export function Scene(props: SceneProps) {
         frame={hdFrame}
         projectionRef={projectionRef}
         onFallback={() => {}}
+        onFocusGuest={setFocusGuestId}
       />
 
-      {/* 員工狀態泡泡與體力條（投影到立牌頭上，不標崗位） */}
-      {staffSlots.map((slot) => {
+      {/* 員工狀態泡泡與體力條（投影到立牌頭上，不標崗位）；
+          成長面板開啟（paused）時場景只是背景，標記全隱藏，
+          不讓體力條浮在面板旁邊搶焦點 */}
+      {!p.paused && staffSlots.map((slot) => {
         const cooking = slot.role === "cook" && slot.busy && serving;
         const wx = STALL_CX - stallWorldW / 2 + (slot.x / 100) * stallWorldW;
         const pos = proj(wx + 0.42, PERSON_H_WORLD + 0.5, STAFF_Z, 40, 30);
@@ -2514,7 +2562,7 @@ export function Scene(props: SceneProps) {
       })}
 
       {/* 空缺崗位提示 */}
-      {!serving && staffSlots.length < maxSlots && (() => {
+      {!p.paused && !serving && staffSlots.length < maxSlots && (() => {
         const pos = proj(STALL_CX + stallWorldW * 0.3, 1.5, STAFF_Z, 52, 44);
         return (
           <div className="pointer-events-none absolute z-[94] flex -translate-x-1/2 -translate-y-1/2 flex-col items-center"
@@ -2526,7 +2574,7 @@ export function Scene(props: SceneProps) {
       })()}
 
       {/* 客人標示（投影到立牌頭上）：耐心警告條、點餐、等餐、餐好、NEW、神秘客；情緒看表情 */}
-      {sim.customers.map((c) => {
+      {!p.paused && sim.customers.map((c) => {
         // 不顯示心情：表情幀表達情緒；耐心只在快耗盡時亮一條警告量條。
         const patienceRatio = clamp(c.patience / c.maxPatience, 0, 1);
         const showPatience = c.path.length === 0 && c.kind === "buyer" && serving
@@ -2657,8 +2705,57 @@ export function Scene(props: SceneProps) {
         );
       })}
 
+      {/* 特殊客人特寫人名牌（2027-01-02 使用者）：鏡頭拉近時頭上
+          顯示稀有度＋人名＋收藏狀態，跟著客人移動，特寫結束消失。
+          沒被服務到的新客人明示不算收藏，成功買到才收藏。 */}
+      {serving && !p.paused && focusGuestId !== null && (() => {
+        const c = sim.customers.find((o) => o.id === focusGuestId);
+        if (!c) return null;
+        const card = GUEST_CARDS.find((g) => g.id === c.lookId);
+        if (!card) return null;
+        const meta = RARITY_META[card.rarity];
+        const collected = p.collectedCards?.[card.id] ?? 0;
+        const status = collected > 0 ? `已收藏 ×${collected}`
+          : c.shoutBuyer ? "叫賣招來的客人"
+          : c.willServe ? "新客人・成功買到就收藏"
+          : "新面孔・沒買到不算收藏";
+        const pos = proj(
+          worldX(c.x), PERSON_H_WORLD + 0.78, worldZ(c.y),
+          c.x, c.y - 32,
+        );
+        return (
+          <div className="anim-pop-in pointer-events-none absolute z-[160]"
+            style={{
+              left: `${Math.max(16, Math.min(84, pos.left))}%`,
+              top: `${pos.top}%`,
+              transform: "translate(-50%,-100%)",
+            }}
+            role="status"
+            aria-label={`特殊客人特寫：${meta.label} ${card.name}，${status}`}>
+            <div className="pixel-chip flex flex-col items-center gap-0.5 px-2.5 py-1.5"
+              style={{
+                background: "rgba(38,34,46,.94)",
+                boxShadow: `inset 0 0 0 1px rgba(227,201,143,.35), 0 0 14px ${meta.glow}, 0 4px 12px rgba(20,16,32,.4)`,
+              }}>
+              <span className="flex items-center gap-1.5 whitespace-nowrap">
+                <span className="px-1.5 py-[2px] text-[11px] font-black leading-none"
+                  style={{ borderRadius: 999, background: meta.chipBg, color: meta.chipText }}>
+                  {meta.label}
+                </span>
+                <span className="pixel-title text-[15px] leading-none text-[#f6ecd4]">
+                  {card.name}
+                </span>
+              </span>
+              <span className="whitespace-nowrap text-[11px] font-bold leading-none text-[#e3c98f]">
+                {status}
+              </span>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* 叫賣標示：擴音器＋聲波弧，不寫喊話文字 */}
-      {shoutActive && (
+      {shoutActive && !p.paused && (
         <div className="anim-pop-in pointer-events-none absolute left-1/2 top-[228px] z-[145] -translate-x-1/2 px-3 py-2 text-[#a85a52] sm:left-[40%] sm:top-[230px] lg:top-[230px]"
           style={{ ...BUBBLE_STYLE, borderRadius: 999 }}
           role="status" aria-label={`叫賣中：${sim.shoutText}`}>
@@ -2676,7 +2773,7 @@ export function Scene(props: SceneProps) {
 
 
       {/* HUD：時鐘 + 時間軸，備註精簡到最少 */}
-      {serving && (
+      {serving && !p.paused && (
         <div className="pixel-panel pointer-events-none absolute left-2 top-[calc(var(--hud-bottom,148px)+8px)] z-[110] w-[min(440px,calc(100%-16px))] px-2.5 pb-2 pt-2 max-sm:hidden sm:w-[400px] sm:px-3 sm:pb-1.5 sm:pt-1.5"
           style={{ background: "rgba(38,34,46,.94)" }}>
           <div className="flex items-center justify-between gap-2">

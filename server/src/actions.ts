@@ -1341,7 +1341,7 @@ function dutyStaff(state: GameState): { id: string; role: StaffRole }[] {
     return true;
   });
 }
-function ensureStaff(state: GameState): boolean {
+function ensureStaff(state: GameState, autoAssign = true): boolean {
   let changed = false;
   if (!state.staffRoles.owner) {
     state.staffRoles.owner = "cook";
@@ -1368,24 +1368,27 @@ function ensureStaff(state: GameState): boolean {
       changed = true;
     }
   }
-  // 自動排班（B 取捨）：上崗名額有空缺時，把休息中（非玩家手動排休、
-  // 體力未歸零）的員工依體力高到低自動補上專長崗位；專長被佔就補製作。
-  // 玩家手動排休的人不會被拉回來，排班取捨在玩家手上。
-  // 手動排休的人體力回到 90 以上自動解除排休、重新可被排班，
-  // 不會擴建後忘記把人排回來一直閒置。
-  state.staffManualRest = state.staffManualRest.filter(
-    (id) => staminaOf(state, id) < 90);
+  // 自動排班只處理「從未被指派過」的人（新招募／舊存檔補齊）：
+  // 玩家指派過的崗位一律以玩家為準——手動排休不會因體力回復被
+  // 自動解除，玩家排休騰出的空缺也不會默默拉別人補點餐／給餐，
+  // 否則畫面上看起來就是選了休息卻沒休息、別人崗位自己亂跳。
+  // 要遞補由玩家手動指派，或按員工頁的一鍵輪休。
   const cap = MAX_DUTY[state.stallLevel - 1] ?? 3;
-  const candidates = state.staffRoster
-    .filter((row) => roleOf(state, row.cardId) === "rest"
+  const candidates = !autoAssign ? [] : state.staffRoster
+    .filter((row) => !(row.cardId in state.staffRoles)
       && !state.staffManualRest.includes(row.cardId)
       && !isForcedRest(state, row.cardId))
     .sort((a, b) => staminaOf(state, b.cardId) - staminaOf(state, a.cardId));
   for (const row of candidates) {
     const duty = dutyStaff(state);
-    if (duty.length >= cap) break;
     const card = cardOf(row.cardId);
-    if (!card) continue;
+    if (duty.length >= cap || !card) {
+      // 沒空位就明確記為休息：之後有人排休騰出空缺時，
+      // 不會在玩家沒指派的情況下自己跳上點餐／給餐。
+      state.staffRoles[row.cardId] = "rest";
+      changed = true;
+      continue;
+    }
     const specialtyTaken = card.specialty !== "cook"
       && duty.some((d) => d.role === card.specialty);
     state.staffRoles[row.cardId] = specialtyTaken ? "cook" : card.specialty;
@@ -3051,6 +3054,15 @@ export const Actions = {
           ? `收集到新客人收藏卡：${newCards.map((id) => GUEST_CARD_NAME[id] ?? id).join("、")}（成長頁可看收藏）。`
           : `有新客人來訪，先幫你記下來了（第 5 晚解鎖收藏卡後可看）。`);
       }
+      // 收藏規則明示（2027-01-02 使用者）：沒被服務到的新客人
+      // 不算收藏，成功買到才收進收藏卡。
+      const unservedNewCount = new Set(
+        orderPlan.slice(served).map((pl) => pl.cardId)
+          .filter((id) => id && (state.guestCards[id] ?? 0) === 0),
+      ).size;
+      if (unservedNewCount > 0) {
+        notes.push(`有 ${unservedNewCount} 位新客人今晚沒買到，這次不算收藏——成功買到才會收進客人收藏卡。`);
+      }
       if (regularVisits > 0) {
         notes.push(`${regularVisits} 位熟客今晚回訪，還多給了 ${tipMoney} 元小費——老客人就是最好的廣告。`);
       }
@@ -3315,6 +3327,22 @@ export const Actions = {
       // 貢獻拆分（依比例分配實際接待數，結算明示給玩家看）
       const share = potential > 0 ? extraServed / potential : 0;
       const bonusShoutServed = Math.round(shoutPotential * share);
+      // 收藏規則一致化（2027-01-02）：叫賣/補給/翻牌多接待而成功
+      // 買到的劇本客人（orderPlan 接續的幾位）也要收藏；沒買到的
+      // 新客人不收藏（playNight 只收 slice(0, served)）。
+      const bonusNewCards: string[] = [];
+      let bonusMysteryServed = false;
+      for (const plan of current.orderPlan.slice(
+        current.served, current.served + extraServed)) {
+        if (!plan.cardId) continue;
+        if ((state.guestCards[plan.cardId] ?? 0) === 0
+          && !current.newCards.includes(plan.cardId)
+          && !bonusNewCards.includes(plan.cardId)) {
+          bonusNewCards.push(plan.cardId);
+        }
+        state.guestCards[plan.cardId] = (state.guestCards[plan.cardId] ?? 0) + 1;
+        if (plan.cardId === "mystery") bonusMysteryServed = true;
+      }
       const bonusTacticServed = Math.round(tacticPotential * share);
       const ownedMenu = MENU_ALL.filter((m) => state.menu.includes(m.id));
       const avgPrice = ownedMenu.reduce((a, m) => a + m.price, 0) / Math.max(ownedMenu.length, 1);
@@ -3365,9 +3393,12 @@ export const Actions = {
         });
       }
       // 安撫功能已移除（2026-12-29 使用者）：sootheCount 入參保留相容舊 client，一律忽略。
-      const repDelta = cardRep + tacticRep + (extraServed >= 3 ? 1 : 0);
+      // 神秘客靠加成多接待才買到：口碑 +2 同步進歸因「其他」項
+      const bonusMysteryRep = bonusMysteryServed && !current.mysteryServed ? 2 : 0;
+      const repDelta = cardRep + tacticRep + (extraServed >= 3 ? 1 : 0)
+        + bonusMysteryRep;
       const repGoodFinal = current.repGood + (extraServed >= 3 ? 1 : 0);
-      const repOtherFinal = current.repOther + cardRep + tacticRep
+      const repOtherFinal = current.repOther + cardRep + tacticRep + bonusMysteryRep
         + (current.repGood + current.repWalkout + current.repPrice + current.repOther === current.repDelta
           ? 0
           : current.repDelta
@@ -3396,6 +3427,8 @@ export const Actions = {
         attribution: current.attribution.map((line) => line.startsWith("口碑：好評")
           ? `口碑：好評 ${signedRep(repGoodFinal)}（好評 ${current.ratingGood}／差評 ${current.ratingBad}）・走掉 ${signedRep(current.repWalkout)}（剩 ${finalWalkouts} 位沒買到）・漲價 ${signedRep(current.repPrice)}（平均定價 ${current.repPricePct > 0 ? "+" : ""}${current.repPricePct}%）${repOtherFinal !== 0 ? `・其他 ${signedRep(repOtherFinal)}` : ""}＝${signedRep(current.repDelta + repDelta)}`
           : line),
+        newCards: [...current.newCards, ...bonusNewCards],
+        mysteryServed: current.mysteryServed || bonusMysteryServed,
         bonusShoutSuccess: shoutSuccess,
         bonusExtraServed: extraServed,
         bonusShoutServed,
@@ -3408,7 +3441,8 @@ export const Actions = {
         notes: [
           // 浪費相關說明以加成後數字重寫，不留結算當下的舊數字
           ...current.notes.filter((n) => !n.startsWith("穩穩的一晚")
-            && !n.includes("處理費") && !n.startsWith("剩了 ")),
+            && !n.includes("處理費") && !n.startsWith("剩了 ")
+            && !n.includes("不算收藏")),
           ...(feeOf(newWaste) > 0
             ? [`浪費 ${newWaste} 份，處理費 -${feeOf(newWaste)} 元（超過 10 份每份 8 元，已計入其他支出）`]
             : []),
@@ -3426,6 +3460,22 @@ export const Actions = {
           ...(flipsUsed > 0
             ? [`今晚翻了 ${flipsUsed} 次牌${cardMoney !== 0 ? `，卡牌${cardMoney > 0 ? "獎勵 +" : "花費 "}${cardMoney} 元` : ""}${cardRep !== 0 ? `，評價 ${cardRep > 0 ? "+" : ""}${cardRep}` : ""}。`]
             : []),
+          ...(bonusNewCards.length > 0
+            ? [`多接待的客人成功買到了，新收藏卡入手：${bonusNewCards.map((id) => GUEST_CARD_NAME[id] ?? id).join("、")}。`]
+            : []),
+          ...(bonusMysteryRep > 0
+            ? ["神秘客靠你的叫賣/補給成功買到了——口碑 +2，暗金卡到手！"]
+            : []),
+          ...(() => {
+            const stillUnservedNew = new Set(
+              current.orderPlan.slice(current.served + extraServed)
+                .map((pl) => pl.cardId)
+                .filter((id) => id && (state.guestCards[id] ?? 0) === 0),
+            ).size;
+            return stillUnservedNew > 0
+              ? [`有 ${stillUnservedNew} 位新客人今晚沒買到，這次不算收藏——成功買到才會收進客人收藏卡。`]
+              : [];
+          })(),
         ],
       };
       state.history = [updated, ...state.history.slice(1)];
@@ -3676,7 +3726,9 @@ export const Actions = {
     response: z.object({ ok: z.boolean(), message: z.string() }),
     async handler(ctx, args) {
       const { account, state } = await loadAccount(ctx, args);
-      ensureStaff(state);
+      // 手動指派時不跑自動排班：先讓系統補位會搶走玩家要給的空缺、
+      // 也會讓其他人的崗位在玩家沒選的情況下自己變動。
+      ensureStaff(state, false);
       const fail = (message: string) => ({ ok: false, message });
       if (!unlocks(state).staff) return fail("員工分工第 3 晚解鎖");
       const isOwner = args.memberId === "owner";
@@ -3698,15 +3750,25 @@ export const Actions = {
         }
       }
       // 點餐/給餐限一人：原崗位的人與指派者交換崗位
+      let holderId: string | null = null;
       if (args.role === "cashier" || args.role === "server") {
         const holder = duty.find((d) => d.role === args.role && d.id !== args.memberId);
-        if (holder) state.staffRoles[holder.id] = current;
+        if (holder) {
+          holderId = holder.id;
+          state.staffRoles[holder.id] = current;
+        }
       }
       state.staffRoles[args.memberId] = args.role;
-      // 手動排休要記住：自動排班不拉回；指派上崗則解除排休標記
+      // 手動排休要記住：自動排班不拉回；指派上崗則解除排休標記。
+      // 交換後被換到休息的人同樣記為排休，不會被系統默默拉回崗位。
       state.staffManualRest = args.role === "rest"
         ? [...new Set([...state.staffManualRest, args.memberId])]
         : state.staffManualRest.filter((id) => id !== args.memberId);
+      if (holderId) {
+        state.staffManualRest = current === "rest"
+          ? [...new Set([...state.staffManualRest, holderId])]
+          : state.staffManualRest.filter((id) => id !== holderId);
+      }
       await mustSaveState(ctx, account, state);
       const roleLabel = { cashier: "點餐", cook: "製作", server: "給餐", rest: "休息" }[args.role];
       return {

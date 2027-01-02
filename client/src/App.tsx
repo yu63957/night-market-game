@@ -60,8 +60,6 @@ import { shareStatsCard } from "./shareCard";
 import { readJson, readNumberMap, removeStorage, writeJson } from "./storage";
 import { formatCompact, formatNumber, todayLocal } from "./format";
 
-// Standalone: form field attributes (autocomplete hints) that the Muse
-// macro used to generate. Only the fields actually spread in JSX matter.
 const FIELDS = {
   renameStall: { name: { name: "stallName", autoComplete: "off", maxLength: 24 } },
   setLaunchInfo: { supportContact: { name: "supportContact", autoComplete: "off" } },
@@ -468,11 +466,11 @@ function unlocksOf(data: GameData) {
   };
 }
 type Unlocks = ReturnType<typeof unlocksOf>;
-// 速度依序開放（老玩家照累計晚數判定）：1x 起步、第 3 晚 2x、
-// 第 7 晚 4x、第 10 晚跳過；未開放按鈕不顯示。
+// 速度依序開放（老玩家照累計晚數判定）：第 1 晚就給 2x
+// （小朋友不用乾等）、第 7 晚 4x、第 10 晚跳過；未開放不顯示。
 function speedOptions(nightCount: number): number[] {
   const night = nightCount + 1;
-  return [1, ...(night >= 3 ? [2] : []), ...(night >= 7 ? [4] : [])];
+  return [1, 2, ...(night >= 7 ? [4] : [])];
 }
 const skipUnlocked = (nightCount: number) => nightCount + 1 >= 10;
 // 台灣地圖挑戰評級（與伺服器同公式，catalog 帶門檻）
@@ -508,7 +506,7 @@ const UNLOCK_BY_NIGHT: Record<number, string> = {
   10: "跳過（跳到結算）",
 };
 const UNLOCK_HINT: Record<number, string> = {
-  2: "營業中點擊或按住畫面叫賣蓄力，維持 90% 以上把路人喊成客人；底部「補給」點一下全員回體力加速，冷卻好再用。",
+  2: "營業中按住「叫賣」蓄力，維持 90% 以上把路人喊進隊伍——喊到的人買到才算數，每一波結果都會即時顯示，結算也會明列招來幾位、買到幾位。底部「補給」點一下全員回體力加速，冷卻好再用。",
   3: "去「員工」抽卡招募，再指派點餐／製作／給餐分工；上崗消耗體力、休息回復，老闆也可休息。營業速度開放 2 倍速。",
   4: "備料時可逐項調整售價 %，並選專注（品質／均衡／速度）影響評價。",
   5: "研發新菜、佈置攤位、收集客人卡，營業中還會觸發翻牌。",
@@ -608,6 +606,18 @@ export function App() {
   const shoutHoldRef = useRef(false);
   const lastShoutWaveRef = useRef(0);
   const [shoutSuccess, setShoutSuccess] = useState(0);
+  // 叫賣即時回饋（2027-01-02 使用者：第二晚解鎖叫賣但不知道有沒有用）：
+  // 每一波喊到/沒喊到都明示結果與原因；招來的人買到也即時報。
+  const [shoutBought, setShoutBought] = useState(0);
+  const [shoutFeedback, setShoutFeedback] = useState<{
+    text: string; good: boolean;
+  } | null>(null);
+  const shoutFeedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showShoutFeedback = (text: string, good: boolean) => {
+    setShoutFeedback({ text, good });
+    if (shoutFeedbackTimerRef.current) clearTimeout(shoutFeedbackTimerRef.current);
+    shoutFeedbackTimerRef.current = setTimeout(() => setShoutFeedback(null), 3000);
+  };
   const [combo, setCombo] = useState(0);
   const [flipsUsed, setFlipsUsed] = useState(0);
   const [cardEffects, setCardEffects] = useState({ money: 0, rep: 0, extra: 0, prepBonus: 0 });
@@ -719,7 +729,9 @@ export function App() {
   const [prepExpanded, setPrepExpanded] = useState(false);
   // 桌面開攤營業設定比照右上角視窗覆蓋到最上方（蓋住主選單列，
   // 換取完整高度）；收合後變回底部摘要列，主選單重新露出。
-  const [prepCollapsed, setPrepCollapsed] = useState(false);
+  // 開攤設定預設收合：主畫面只留摘要列＋調整備料/開攤，
+  // 玩家主動點調整備料才展開，不自動叫出
+  const [prepCollapsed, setPrepCollapsed] = useState(true);
   const [showStock, setShowStock] = useState(() => {
     try { return localStorage.getItem("night-market-show-stock") !== "off"; } catch { return true; }
   });
@@ -888,7 +900,8 @@ export function App() {
       resetNoticedRef.current = true;
       lines.push("你的舊紀錄已重置，從一人小攤重新開始！招牌名稱有保留。");
     }
-    if (data.dailyBonus > 0) lines.push(`每日登入獎勵 +${fmt(data.dailyBonus)} 元（連續 ${data.state.streak} 天）`);
+    // 第 1 晚不疊每日獎勵彈窗（獎勵照給），小朋友只看新手引導
+    if (data.dailyBonus > 0 && data.state.nightCount > 0) lines.push(`每日登入獎勵 +${fmt(data.dailyBonus)} 元（連續 ${data.state.streak} 天）`);
     if (data.offlineEarned > 0) lines.push(`你不在的時候，攤位默默賣了 +${fmt(data.offlineEarned)} 元`);
     if (data.rescueMoney > 0) lines.push(`資金見底，夜市管理處先借你 ${fmt(data.rescueMoney)} 元周轉金，今晚好好賣！`);
     if (lines.length > 0) setNotice(lines);
@@ -1018,6 +1031,7 @@ export function App() {
     setConfirmSkip(false);
     setMenuOpen(false);
     setPrepExpanded(false);
+    setPrepCollapsed(true);
     nightMarketMusic.start();
     setError("");
     setLiveRevenue(0);
@@ -1034,6 +1048,8 @@ export function App() {
     bonusAppliedRef.current = false;
     setScript(null);
     setShoutSuccess(0);
+    setShoutBought(0);
+    setShoutFeedback(null);
     setCombo(0);
     setFlipsUsed(0);
     setCardEffects({ money: 0, rep: 0, extra: 0, prepBonus: 0 });
@@ -1134,10 +1150,13 @@ export function App() {
     if (card.speedMult !== 1) setCardSpeedMult((m) => Math.min(1.6, m * card.speedMult));
   }
 
-  function onShoutResult(converted: number) {
-    if (converted > 0) {
+  function onShoutResult(r: {
+    converted: number;
+    reason: "converted" | "missed" | "noPasser" | "noStock" | "cap";
+  }) {
+    if (r.converted > 0) {
       sfx.shout();
-      setShoutSuccess((n) => n + converted);
+      setShoutSuccess((n) => n + r.converted);
       setCombo((c) => {
         const next = c + 1;
         if (next >= 3) {
@@ -1146,10 +1165,23 @@ export function App() {
         }
         return next;
       });
-      setToast(`招來 +${converted}`);
+      showShoutFeedback(
+        `喊到 ${r.converted} 位路人排進隊伍！今晚已招來 ${shoutSuccess + r.converted} 位`,
+        true);
     } else {
       setCombo(0);
+      showShoutFeedback(
+        r.reason === "noPasser" ? "附近沒有路人，等人走近攤位再喊"
+          : r.reason === "noStock" ? "備料都被預訂完了，喊來也沒得賣——明天多備一點"
+            : r.reason === "cap" ? "今晚叫賣招客已達上限"
+              : "這波沒喊到人——繼續按住，維持 90% 以上再喊",
+        false);
     }
+  }
+
+  function onShoutServed() {
+    setShoutBought((n) => n + 1);
+    showShoutFeedback("叫賣招來的客人買到了！結算會多算這一位", true);
   }
 
   // 叫賣量條：按住每秒 +32、放開每秒 -26；按住且維持 90% 以上時，
@@ -1248,7 +1280,6 @@ export function App() {
   // 結算完再調整。音樂/速度/存量欄等顯示設定不受影響。
   function goTab(next: Tab) {
     setMenuOpen(false);
-    if (next === "stall") setPrepCollapsed(false);
     if (next !== "stall" && (phase === "serving" || phase === "dilemma")) {
       setToast("營業中先專心顧攤，結算後再調整");
       return;
@@ -1268,11 +1299,12 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [menuOpen, avatarOpen, tab, phase, currentFlip]);
 
-  // 從其他面板/結算回到開攤設定時自動展開（收合只在當下有效，
-  // 不會讓玩家回來找不到設定面板）
+  // 開任何其他面板時把開攤設定收合：關閉面板回到主畫面
+  // （摘要列＋調整備料/開攤），不得自動叫出開攤設定；
+  // 要調整由玩家主動點「調整備料」開啟。
   useEffect(() => {
-    if (tab === "stall" && phase === "prep") setPrepCollapsed(false);
-  }, [tab, phase]);
+    if (tab !== "stall") { setPrepCollapsed(true); setPrepExpanded(false); }
+  }, [tab]);
 
   // 換帳號/重置後，上一攤的備料/定價/專注不能帶過來
   function resetPrepSettings() {
@@ -1824,15 +1856,21 @@ export function App() {
               newGuestToastRef.current = true;
               const card = GUEST_CARDS.find((g) => g.id === cardId);
               setToast(cardId === "mystery"
-                ? "神秘客登場！"
-                : `新客人「${card?.name ?? "新面孔"}」登場！`);
+                ? "神秘客登場！成功買到就收藏暗金卡"
+                : `新客人「${card?.name ?? "新面孔"}」登場！成功買到就收藏`);
             }}
             onShoutResult={onShoutResult}
+            onShoutServed={onShoutServed}
             onFlipTrigger={queueFlip}
             onSfx={(kind) => { if (kind === "order") sfx.order(); else sfx.soldOut(); }}
             qualityMode={qualityMode}
             paused={tab === "growth"}
           />
+          {/* 成長面板開啟：場景凍結當背景並壓暗，焦點在右側面板，
+              左側不再是一片空畫面（體力條等標記已在 Scene 隱藏） */}
+          {tab === "growth" && (
+            <div className="pointer-events-none absolute inset-0 z-[100] bg-[#14101f]/45" aria-hidden="true" />
+          )}
         </div>
 
         {/* top HUD 一體化面板（2026-12-29 使用者要求整合）：
@@ -2366,6 +2404,15 @@ export function App() {
                 </button>
               </div>
             )}
+            {/* 第 1 晚指引泡泡：小朋友不用猜下一步，箭頭指著開攤鈕 */}
+            {u.tutorial && prepCollapsed && (
+              <div className="anim-bob pointer-events-none absolute -top-14 right-2 z-20 sm:right-3" role="status">
+                <p className="pixel-chip bg-[var(--accent)] px-3 py-2 text-[15px] font-black text-[var(--on-accent)]">
+                  點紅色的「開攤」，客人就來了！
+                </p>
+                <p className="mr-8 text-right text-xl leading-none text-[var(--accent)]" aria-hidden="true">▼</p>
+              </div>
+            )}
             {/* 摘要列：手機常駐（場景為主）；桌面只在收合時出現，
                 留備料摘要、調整與開攤，主選單同時露出 */}
             <div className={`shrink-0 ${prepCollapsed ? "sm:pt-2" : "sm:hidden"}`}>
@@ -2399,7 +2446,7 @@ export function App() {
                   disabled={prepStartBlocked}
                   onClick={startNight}
                   aria-label="開攤營業"
-                  className="pixel-btn flex min-h-[52px] shrink-0 items-center gap-1 ui-cta px-4 py-2 text-[16px] font-black text-white disabled:opacity-40"
+                  className={`pixel-btn flex min-h-[52px] shrink-0 items-center gap-1 ui-cta px-4 py-2 text-[16px] font-black text-white disabled:opacity-40 ${u.tutorial ? "anim-tactic-ready" : ""}`}
                 >
                   <Play size={16} className="fill-white" aria-hidden="true" /> 開攤
                 </button>
@@ -2439,6 +2486,31 @@ export function App() {
             補給一顆按鈕常駐，文字只留數字與短標籤 */}
         {tab === "stall" && phase === "serving" && (
           <div className="pixel-panel absolute inset-x-0 bottom-0 z-[135] touch-none overflow-hidden bg-[var(--bg-deep)]/96 px-2 pb-2 pt-1.5 sm:inset-x-auto sm:bottom-3 sm:left-1/2 sm:w-[min(580px,calc(100%-24px))] sm:-translate-x-1/2 sm:px-3 sm:pb-2.5 sm:pt-2">
+            {/* 第 1 晚營業提示：講明不用按任何東西＋賣出進度，
+                小朋友不用乾等猜下一步；太慢可按下方 2x */}
+            {u.tutorial && (
+              <div className="mb-1.5" role="status" aria-label={`客人買東西中，已賣出 ${liveSold} 份，目標 12 份`}>
+                <p className="text-center text-[15px] font-black leading-tight">
+                  客人來了！不用按，看他們買東西就好
+                  <span className="ml-1.5 tabular-nums text-[var(--accent)]">賣出 {Math.min(liveSold, 12)}/12 份</span>
+                </p>
+                <span className="mt-1 block h-2.5 overflow-hidden border border-[#211e29] bg-black/30" style={{ borderRadius: 3 }} aria-hidden="true">
+                  <span className="block h-full bg-[var(--mint)] transition-[width] duration-300"
+                    style={{ width: `${Math.min(100, (liveSold / 12) * 100)}%` }} />
+                </span>
+                <p className="mt-0.5 text-center text-[12px] font-bold text-[var(--dim)]">覺得太慢？按下面的 2x 就會變快</p>
+              </div>
+            )}
+            {/* 叫賣即時回饋：每一波喊到/沒喊到與原因、招來的人買到，
+                都在按鈕正上方明示，不用猜叫賣有沒有用（2027-01-02） */}
+            {u.shout && shoutFeedback && (
+              <p className={`anim-pop-in mb-1.5 flex items-center justify-center gap-1.5 text-center text-[13px] font-black leading-tight ${
+                shoutFeedback.good ? "text-[var(--mint)]" : "text-[var(--accent)]"}`}
+                role="status" aria-live="polite">
+                <Megaphone size={15} aria-hidden="true" className="shrink-0" />
+                {shoutFeedback.text}
+              </p>
+            )}
             {/* 拇指區（手機）：叫賣按住蓄力 + 補給，兩顆大鈕落在拇指自然範圍；
                 桌面維持補給整列、叫賣點畫面 */}
             <div className="flex items-stretch gap-2">
@@ -2509,10 +2581,11 @@ export function App() {
             </div>
             <div className="mt-1.5 flex flex-nowrap items-center gap-1.5 overflow-hidden">
               <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-black tabular-nums text-[var(--dim)]"
-                role="img" aria-label={`叫賣連續成功熱度 ${combo}/3，已招來 ${shoutSuccess} 位客人`}>
+                role="img" aria-label={`叫賣連續成功熱度 ${combo}/3，已招來 ${shoutSuccess} 位客人，其中 ${shoutBought} 位已買到`}>
                 <Flame size={14} className={combo > 0 ? "text-[#e08a6a]" : undefined} aria-hidden="true" />
                 {combo}/3
-                <Users size={13} aria-hidden="true" />{shoutSuccess}
+                <Users size={13} aria-hidden="true" />
+                招來 {shoutSuccess}・買到 {shoutBought}
               </span>
               <div className="pixel-chip ml-auto flex shrink-0 overflow-hidden bg-[var(--surface)]" role="group" aria-label="營業速度">
                 {speedOptions(s.nightCount).map((v) => (
@@ -2937,7 +3010,7 @@ export function App() {
                   else if (r === "shared") setToast("戰績圖分享出去了");
                 }).catch(() => setToast("戰績圖產生失敗，請再試一次"));
               }}
-              onContinue={() => { clearPendingSettlement(); setPhase("prep"); }}
+              onContinue={() => { clearPendingSettlement(); setPrepCollapsed(true); setPrepExpanded(false); setPhase("prep"); }}
               onGoTab={(t) => { clearPendingSettlement(); setPhase("prep"); setTab(t); }}
             />
           </div>
@@ -2992,13 +3065,13 @@ export function App() {
             <div className="min-h-0 overflow-y-auto">
             <h2 className="pixel-title text-center text-xl text-[var(--accent)]">夜市攤位，開張啦！</h2>
             <p className="mt-1 text-center text-sm font-bold text-[var(--dim)]">
-              三步就上手，之後每晚解鎖一個新玩法。
+              今晚只要做一件事：按紅色的「開攤」！
             </p>
             <ol className="mt-3 space-y-2">
               {([
-                { icon: UtensilsCrossed, title: "1. 備料", desc: "選今晚要賣幾份，教學夜目標賣出 12 份，售完也不扣口碑。" },
-                { icon: Play, title: "2. 開攤", desc: "按「開攤營業」，看客人排隊、點餐、取餐。" },
-                { icon: Megaphone, title: "3. 叫賣招客", desc: "第 2 晚解鎖：點擊或按住畫面蓄力，維持 90% 以上把路人喊成客人。" },
+                { icon: UtensilsCrossed, title: "1. 食物準備好了", desc: "不用自己選，已經幫你準備好今晚要賣的食物。" },
+                { icon: Play, title: "2. 按紅色的「開攤」", desc: "在畫面右下角，按下去客人就會來買東西！" },
+                { icon: Megaphone, title: "3. 看客人買東西", desc: "賣出 12 份就成功！太慢的話可以按 2x 變快，明晚再學叫賣。" },
               ] as const).map(({ icon: Icon, title, desc }) => (
                 <li key={title} className="flex items-center gap-3 pixel-panel bg-[var(--bg-deep)] px-3 py-2.5">
                   <span className="pixel-chip flex h-11 w-11 shrink-0 items-center justify-center bg-[var(--accent)] text-[var(--on-accent)]">
@@ -3453,7 +3526,7 @@ function PrepPanel(props: {
           disabled={!!props.startBlocked || props.prepTotal < 10 || props.prepTotal > prepCap
             || props.prepCost > props.money + 1000}
           onClick={props.onStart}
-          className="pixel-btn ui-cta flex flex-1 items-center justify-center gap-1.5 py-1.5 text-base font-black disabled:opacity-40 sm:gap-2 sm:text-lg"
+          className={`pixel-btn ui-cta flex flex-1 items-center justify-center gap-1.5 py-1.5 text-base font-black disabled:opacity-40 sm:gap-2 sm:text-lg ${props.tutorial ? "anim-tactic-ready" : ""}`}
         >
           <Play size={20} className="h-[18px] w-[18px] fill-white sm:h-5 sm:w-5" /> 開攤營業
         </button>

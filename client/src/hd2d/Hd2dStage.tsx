@@ -2570,12 +2570,18 @@ export function Hd2dStage(props: {
   /** 暫停渲染迴圈（成長面板開啟時）：面板只看靜態預覽圖，
    *  主場景停畫省 GPU，關閉面板自動恢復。 */
   paused?: boolean;
+  /** 紫卡以上客人鏡頭特寫開始/結束時回報客人 id（null = 特寫結束），
+   *  上層據此在特寫客人頭上掛人名牌（2027-01-02 使用者：拉近鏡頭
+   *  要有人名）。只在變化時呼叫，不逐幀通知。 */
+  onFocusGuest?: (id: number | null) => void;
 }) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const frameRef = useRef(props.frame);
   frameRef.current = props.frame;
   const fallbackRef = useRef(props.onFallback);
   fallbackRef.current = props.onFallback;
+  const focusGuestRef = useRef(props.onFocusGuest);
+  focusGuestRef.current = props.onFocusGuest;
   const pausedRef = useRef(props.paused ?? false);
   pausedRef.current = props.paused ?? false;
   const projRef = props.projectionRef;
@@ -3122,6 +3128,7 @@ export function Hd2dStage(props: {
     let focusGuestId = -1;
     let focusUntil = 0;
     let focusBlend = 0;
+    let reportedFocusId: number | null = null;
     const focusSeen = new Set<number>();
     const focusQueue: number[] = [];
     let prevServing = false;
@@ -3269,6 +3276,13 @@ export function Hd2dStage(props: {
           focusZ = worldZ(c.simY);
           if (elapsed < focusUntil) focusTarget = 1;
         }
+      }
+      // 人名牌同步：特寫進行中回報客人 id，結束/離場回報 null
+      const reportFocusId = focusTarget === 1 && focusGuestId >= 0
+        ? focusGuestId : null;
+      if (reportFocusId !== reportedFocusId) {
+        reportedFocusId = reportFocusId;
+        focusGuestRef.current?.(reportFocusId);
       }
       focusBlend += (focusTarget - focusBlend) * Math.min(1, dt * 3.2);
       if (focusBlend < 0.01) focusBlend = focusTarget === 0 ? 0 : focusBlend;
@@ -3789,9 +3803,10 @@ export function Hd2dStage(props: {
           syncStall(frame);
           camera.aspect = aspect;
           camera.updateProjectionMatrix();
-          // 面板開啟（paused）時主畫面被面板蓋住，不必再強制重畫一幀；
-          // 關閉面板迴圈恢復自然重畫。
-          if (!pausedRef.current) loop(performance.now(), loopGen, false, true);
+          // 預覽是直接畫在主畫布左下角的：不重畫的話主畫面會被清掉，
+          // 只剩左下角一張小預覽圖、其餘全空（成長面板開啟時迴圈
+          // 暫停，不會自己補畫）。強制重畫一幀還原完整場景當背景。
+          loop(performance.now(), loopGen, false, true);
           return url;
         } catch {
           return null;
