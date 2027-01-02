@@ -544,8 +544,202 @@ const ARCHETYPE_LOOKS: Record<string, string[]> = {
   couple: ["c1", "c5", "c9", "c11", "c13", "c4", "c6", "c3", "c10", "c12", "c16", "k1", "k4", "k7", "k10", "k13", "k16", "k19", "k22", "k25", "k28"],
 };
 const ALL_LOOKS = Object.keys(GUEST_CARD_RARITY).filter((id) => id !== "mystery");
-function pickGuestCard(archetype: string): string {
-  const pool = ARCHETYPE_LOOKS[archetype] ?? ALL_LOOKS;
+
+// ------------------------------------------------------- 台灣地圖挑戰
+// 22 縣市各選代表夜市，嚴格依夜市規模/人潮由小到大排序 1–22，
+// 難度分 5 級。最初進駐第 1 個（連江），該縣市拿到 S 級才解鎖
+// 下一個；切換縣市等同重新開始（攤位等級/錢/菜單/佈置/口碑重置，
+// 員工與客人收藏跨縣市保留）。22 縣市全 S = 台灣夜市王。
+// 座標為代表夜市 geocode 結果（2027-01-02），供地圖標記投影。
+type County = {
+  id: string; order: number; name: string; market: string; tier: number;
+  lat: number; lng: number; badge: string;
+};
+const COUNTIES: County[] = [
+  { id: "lienchiang", order: 1, name: "連江縣", market: "介壽夜市", tier: 1, lat: 26.15535, lng: 119.9518, badge: "馬祖藍眼淚徽章" },
+  { id: "penghu", order: 2, name: "澎湖縣", market: "文康街夜市", tier: 1, lat: 23.56845, lng: 119.5672, badge: "澎湖花火徽章" },
+  { id: "kinmen", order: 3, name: "金門縣", market: "金城夜市", tier: 1, lat: 24.43279, lng: 118.32043, badge: "金門風獅爺徽章" },
+  { id: "taitung", order: 4, name: "台東縣", market: "台東觀光夜市", tier: 1, lat: 22.75519, lng: 121.1505, badge: "台東熱氣球徽章" },
+  { id: "hualien", order: 5, name: "花蓮縣", market: "東大門夜市", tier: 1, lat: 23.97419, lng: 121.61171, badge: "花蓮太魯閣徽章" },
+  { id: "nantou", order: 6, name: "南投縣", market: "南投夜市", tier: 2, lat: 23.91174, lng: 120.68744, badge: "日月潭徽章" },
+  { id: "miaoli", order: 7, name: "苗栗縣", market: "英才夜市", tier: 2, lat: 24.57039, lng: 120.82084, badge: "苗栗桐花徽章" },
+  { id: "yunlin", order: 8, name: "雲林縣", market: "斗六夜市", tier: 2, lat: 23.69699, lng: 120.52783, badge: "雲林布袋戲徽章" },
+  { id: "yilan", order: 9, name: "宜蘭縣", market: "羅東夜市", tier: 2, lat: 24.74106, lng: 121.75517, badge: "宜蘭三星蔥徽章" },
+  { id: "keelung", order: 10, name: "基隆市", market: "廟口夜市", tier: 2, lat: 25.12841, lng: 121.74334, badge: "基隆港徽章" },
+  { id: "chiayi-county", order: 11, name: "嘉義縣", market: "朴子夜市", tier: 3, lat: 23.46535, lng: 120.24652, badge: "阿里山徽章" },
+  { id: "hsinchu-county", order: 12, name: "新竹縣", market: "竹北夜市", tier: 3, lat: 24.83954, lng: 121.00351, badge: "新竹風城徽章" },
+  { id: "changhua", order: 13, name: "彰化縣", market: "精誠夜市", tier: 3, lat: 24.07353, lng: 120.52825, badge: "彰化大佛徽章" },
+  { id: "pingtung", order: 14, name: "屏東縣", market: "屏東觀光夜市", tier: 3, lat: 22.66998, lng: 120.49018, badge: "墾丁徽章" },
+  { id: "chiayi-city", order: 15, name: "嘉義市", market: "文化路夜市", tier: 3, lat: 23.49527, lng: 120.44372, badge: "嘉義火雞肉飯徽章" },
+  { id: "hsinchu-city", order: 16, name: "新竹市", market: "城隍廟夜市", tier: 3, lat: 24.8047, lng: 120.96531, badge: "城隍廟徽章" },
+  { id: "taoyuan", order: 17, name: "桃園市", market: "中原夜市", tier: 4, lat: 24.95541, lng: 121.24067, badge: "桃園機場徽章" },
+  { id: "newtaipei", order: 18, name: "新北市", market: "湳雅夜市", tier: 4, lat: 25.00569, lng: 121.45408, badge: "九份山城徽章" },
+  { id: "tainan", order: 19, name: "台南市", market: "花園夜市", tier: 4, lat: 23.01141, lng: 120.19928, badge: "台南古都徽章" },
+  { id: "kaohsiung", order: 20, name: "高雄市", market: "六合夜市", tier: 4, lat: 22.63254, lng: 120.29994, badge: "高雄港都徽章" },
+  { id: "taichung", order: 21, name: "台中市", market: "逢甲夜市", tier: 5, lat: 24.17606, lng: 120.64559, badge: "逢甲制霸徽章" },
+  { id: "taipei", order: 22, name: "台北市", market: "士林夜市", tier: 5, lat: 25.08766, lng: 121.52563, badge: "士林制霸徽章" },
+];
+// 縣市在地菜單（2027-01-02 使用者）：22 縣市各 3 道代表小吃，
+// 進駐該縣市自動解鎖、只在該縣市販售；價格依縣市難度縮放
+// （難度1 約 ×0.92、難度5 約 ×1.4），成本約定價 42%，
+// 人氣權重 pop 依難度 1.35–1.95（在地菜比一般菜更受歡迎）。
+type MenuItem = {
+  id: string; name: string; desc: string; price: number; cost: number;
+  research: number; level: number; county: string; icon: string; pop: number;
+};
+const COUNTY_MENU: MenuItem[] = [
+  { id: "lienchiang-laojiu-noodles", name: "老酒麵線", desc: "馬祖老酒香，湯頭暖到心裡", price: 65, cost: 27, research: 0, level: 1, county: "lienchiang", icon: "noodle", pop: 1.35 },
+  { id: "lienchiang-mussels", name: "淡菜", desc: "馬祖海味，鮮甜彈牙", price: 100, cost: 42, research: 0, level: 1, county: "lienchiang", icon: "seafood", pop: 1.2 },
+  { id: "lienchiang-jiguang-bun", name: "繼光餅", desc: "馬祖漢堡，夾肉夾蛋都對味", price: 55, cost: 23, research: 0, level: 1, county: "lienchiang", icon: "bun", pop: 1.2 },
+  { id: "penghu-cactus-ice", name: "仙人掌冰", desc: "澎湖限定粉紅冰，酸甜消暑", price: 55, cost: 23, research: 0, level: 1, county: "penghu", icon: "ice", pop: 1.35 },
+  { id: "penghu-cuttlefish-balls", name: "花枝丸", desc: "真花枝塊，彈到會跳", price: 60, cost: 25, research: 0, level: 1, county: "penghu", icon: "fried", pop: 1.2 },
+  { id: "penghu-brown-sugar-cake", name: "黑糖糕", desc: "澎湖伴手禮，鬆軟黑糖香", price: 45, cost: 19, research: 0, level: 1, county: "penghu", icon: "sweet", pop: 1.2 },
+  { id: "kinmen-gongtang", name: "貢糖", desc: "金門花生糖，酥香不黏牙", price: 45, cost: 19, research: 0, level: 1, county: "kinmen", icon: "sweet", pop: 1.35 },
+  { id: "kinmen-kaoliang-sausage", name: "高粱香腸", desc: "高粱酒香入腸，越嚼越香", price: 70, cost: 29, research: 0, level: 1, county: "kinmen", icon: "sausage", pop: 1.2 },
+  { id: "kinmen-oyster-noodles", name: "蚵仔麵線", desc: "金門石蚵，鮮味濃縮一碗", price: 65, cost: 27, research: 0, level: 1, county: "kinmen", icon: "noodle", pop: 1.2 },
+  { id: "taitung-custard-apple-ice", name: "釋迦冰", desc: "台東釋迦，甜到像初戀", price: 55, cost: 23, research: 0, level: 1, county: "taitung", icon: "ice", pop: 1.35 },
+  { id: "taitung-rice-noodles", name: "米苔目", desc: "台東早餐魂，柴魚湯頭", price: 65, cost: 27, research: 0, level: 1, county: "taitung", icon: "noodle", pop: 1.2 },
+  { id: "taitung-fried-mahi", name: "炸鬼頭刀", desc: "台東海味，外酥內嫩", price: 60, cost: 25, research: 0, level: 1, county: "taitung", icon: "fried", pop: 1.2 },
+  { id: "hualien-bianshi", name: "花蓮扁食", desc: "皮薄餡鮮，一口一顆停不下", price: 75, cost: 32, research: 0, level: 1, county: "hualien", icon: "soup", pop: 1.35 },
+  { id: "hualien-bomb-scallion-pancake", name: "炸彈蔥油餅", desc: "半熟蛋爆漿，花蓮排隊名物", price: 60, cost: 25, research: 0, level: 1, county: "hualien", icon: "fried", pop: 1.2 },
+  { id: "hualien-mochi", name: "花蓮麻糬", desc: "Q彈不黏牙，花生芝麻雙拼", price: 45, cost: 19, research: 0, level: 1, county: "hualien", icon: "sweet", pop: 1.2 },
+  { id: "nantou-nantou-noodles", name: "南投意麵", desc: "肉燥香氣，意麵Q彈", price: 75, cost: 32, research: 0, level: 1, county: "nantou", icon: "noodle", pop: 1.5 },
+  { id: "nantou-shaoxing-sausage", name: "埔里紹興香腸", desc: "紹興酒香，埔里限定", price: 80, cost: 34, research: 0, level: 1, county: "nantou", icon: "sausage", pop: 1.35 },
+  { id: "nantou-passionfruit-ice", name: "百香果冰", desc: "埔里百香果，酸甜爆擊", price: 60, cost: 25, research: 0, level: 1, county: "nantou", icon: "ice", pop: 1.35 },
+  { id: "miaoli-hakka-bantiao", name: "客家粄條", desc: "米香粄條，油蔥酥提味", price: 75, cost: 32, research: 0, level: 1, county: "miaoli", icon: "noodle", pop: 1.5 },
+  { id: "miaoli-hakka-stirfry", name: "客家小炒", desc: "魷魚豆干五花，鹹香下飯", price: 70, cost: 29, research: 0, level: 1, county: "miaoli", icon: "fried", pop: 1.35 },
+  { id: "miaoli-strawberry-daifuku", name: "大湖草莓大福", desc: "大湖草莓，酸甜爆汁", price: 50, cost: 21, research: 0, level: 1, county: "miaoli", icon: "sweet", pop: 1.35 },
+  { id: "yunlin-duck-soup", name: "鴨肉羹", desc: "北港鴨肉羹，湯頭濃郁", price: 85, cost: 36, research: 0, level: 1, county: "yunlin", icon: "soup", pop: 1.5 },
+  { id: "yunlin-douliu-bawan", name: "斗六肉圓", desc: "外皮Q彈，醬香濃", price: 60, cost: 25, research: 0, level: 1, county: "yunlin", icon: "bun", pop: 1.35 },
+  { id: "yunlin-peanut-ice", name: "花生冰", desc: "雲林花生，濃醇香", price: 60, cost: 25, research: 0, level: 1, county: "yunlin", icon: "ice", pop: 1.35 },
+  { id: "yilan-scallion-pancake-yilan", name: "三星蔥油餅", desc: "三星蔥香，現煎酥脆", price: 70, cost: 29, research: 0, level: 1, county: "yilan", icon: "fried", pop: 1.5 },
+  { id: "yilan-ox-tongue-biscuit", name: "牛舌餅", desc: "宜蘭薄脆，麥芽香", price: 50, cost: 21, research: 0, level: 1, county: "yilan", icon: "sweet", pop: 1.35 },
+  { id: "yilan-duck-shang", name: "鴨賞", desc: "宜蘭煙燻鴨，越嚼越香", price: 70, cost: 29, research: 0, level: 1, county: "yilan", icon: "fried", pop: 1.35 },
+  { id: "keelung-dingbian", name: "鼎邊銼", desc: "基隆廟口，米漿邊Q滑", price: 85, cost: 36, research: 0, level: 1, county: "keelung", icon: "soup", pop: 1.5 },
+  { id: "keelung-nutrition-sandwich", name: "營養三明治", desc: "炸麵包夾滷蛋火腿，廟口經典", price: 60, cost: 25, research: 0, level: 1, county: "keelung", icon: "bun", pop: 1.35 },
+  { id: "keelung-bubble-ice", name: "泡泡冰", desc: "基隆泡泡冰，綿密花生香", price: 60, cost: 25, research: 0, level: 1, county: "keelung", icon: "ice", pop: 1.35 },
+  { id: "chiayi-county-oyster-omelet-chiayi", name: "東石蚵仔煎", desc: "東石鮮蚵，煎到恰恰", price: 75, cost: 32, research: 0, level: 1, county: "chiayi-county", icon: "fried", pop: 1.65 },
+  { id: "chiayi-county-fresh-oysters", name: "東石鮮蚵湯", desc: "現撈鮮蚵，湯鮮味美", price: 95, cost: 40, research: 0, level: 1, county: "chiayi-county", icon: "soup", pop: 1.5 },
+  { id: "chiayi-county-aiyu", name: "阿里山愛玉", desc: "手洗愛玉，清涼退火", price: 65, cost: 27, research: 0, level: 1, county: "chiayi-county", icon: "drink", pop: 1.5 },
+  { id: "hsinchu-county-leicha", name: "客家擂茶", desc: "北埔擂茶，茶香穀香", price: 65, cost: 27, research: 0, level: 1, county: "hsinchu-county", icon: "drink", pop: 1.65 },
+  { id: "hsinchu-county-beipu-bantiao", name: "北埔粄條", desc: "客家粄條，油蔥香", price: 80, cost: 34, research: 0, level: 1, county: "hsinchu-county", icon: "noodle", pop: 1.5 },
+  { id: "hsinchu-county-persimmon-cake", name: "新埔柿餅", desc: "曬柿餅，甜糯回甘", price: 60, cost: 25, research: 0, level: 1, county: "hsinchu-county", icon: "sweet", pop: 1.5 },
+  { id: "changhua-changhua-bawan", name: "彰化肉圓", desc: "低溫油泡，皮Q餡香", price: 70, cost: 29, research: 0, level: 1, county: "changhua", icon: "bun", pop: 1.65 },
+  { id: "changhua-braised-pork-rice", name: "爌肉飯", desc: "彰化爌肉，肥而不膩", price: 85, cost: 36, research: 0, level: 1, county: "changhua", icon: "bowl", pop: 1.5 },
+  { id: "changhua-lukang-biscuit", name: "鹿港牛舌餅", desc: "鹿港薄餅，麥芽酥香", price: 60, cost: 25, research: 0, level: 1, county: "changhua", icon: "sweet", pop: 1.5 },
+  { id: "pingtung-bluefin-sashimi", name: "黑鮪魚生魚片", desc: "東港黑鮪，油脂爆發", price: 130, cost: 55, research: 0, level: 1, county: "pingtung", icon: "seafood", pop: 1.65 },
+  { id: "pingtung-wanluan-pork", name: "萬巒豬腳", desc: "Q彈入味，沾醬一絕", price: 85, cost: 36, research: 0, level: 1, county: "pingtung", icon: "bowl", pop: 1.5 },
+  { id: "pingtung-mung-bean-suan", name: "綠豆蒜", desc: "恆春綠豆蒜，冰涼甜湯", price: 70, cost: 29, research: 0, level: 1, county: "pingtung", icon: "ice", pop: 1.5 },
+  { id: "chiayi-city-turkey-rice", name: "火雞肉飯", desc: "嘉義靈魂，雞油香噴噴", price: 85, cost: 36, research: 0, level: 1, county: "chiayi-city", icon: "bowl", pop: 1.65 },
+  { id: "chiayi-city-fish-head-soup", name: "砂鍋魚頭", desc: "嘉義砂鍋，湯濃料多", price: 95, cost: 40, research: 0, level: 1, county: "chiayi-city", icon: "soup", pop: 1.5 },
+  { id: "chiayi-city-douhua", name: "嘉義豆花", desc: "豆漿豆花，綿密滑嫩", price: 70, cost: 29, research: 0, level: 1, county: "chiayi-city", icon: "ice", pop: 1.5 },
+  { id: "hsinchu-city-rice-noodle-meatballs", name: "米粉貢丸", desc: "新竹米粉配貢丸，城隍廟必吃", price: 80, cost: 34, research: 0, level: 1, county: "hsinchu-city", icon: "noodle", pop: 1.65 },
+  { id: "hsinchu-city-temple-bawan", name: "城隍廟肉圓", desc: "紅糟肉圓，新竹味", price: 70, cost: 29, research: 0, level: 1, county: "hsinchu-city", icon: "bun", pop: 1.5 },
+  { id: "hsinchu-city-shuirun-biscuit", name: "水潤餅", desc: "新竹水潤餅，肉桂香Q軟", price: 60, cost: 25, research: 0, level: 1, county: "hsinchu-city", icon: "sweet", pop: 1.5 },
+  { id: "taoyuan-peach-ice", name: "水蜜桃冰", desc: "拉拉山水蜜桃，香甜多汁", price: 75, cost: 32, research: 0, level: 1, county: "taoyuan", icon: "ice", pop: 1.8 },
+  { id: "taoyuan-mixian", name: "龍岡米干", desc: "滇緬米干，湯頭酸辣", price: 90, cost: 38, research: 0, level: 1, county: "taoyuan", icon: "noodle", pop: 1.65 },
+  { id: "taoyuan-daxi-tofu", name: "大溪豆干", desc: "滷到入味，Q彈豆香", price: 85, cost: 36, research: 0, level: 1, county: "taoyuan", icon: "fried", pop: 1.65 },
+  { id: "newtaipei-shenkeng-tofu", name: "深坑臭豆腐", desc: "深坑老街，臭香酥脆", price: 85, cost: 36, research: 0, level: 1, county: "newtaipei", icon: "fried", pop: 1.8 },
+  { id: "newtaipei-jiufen-taro", name: "九份芋圓", desc: "九份芋圓，Q彈山城味", price: 75, cost: 32, research: 0, level: 1, county: "newtaipei", icon: "ice", pop: 1.65 },
+  { id: "newtaipei-tamsui-agei", name: "淡水阿給", desc: "油豆腐包冬粉，淡水經典", price: 95, cost: 40, research: 0, level: 1, county: "newtaipei", icon: "bowl", pop: 1.65 },
+  { id: "tainan-beef-soup", name: "台南牛肉湯", desc: "現沖牛肉，湯清肉嫩", price: 100, cost: 42, research: 0, level: 1, county: "tainan", icon: "soup", pop: 1.8 },
+  { id: "tainan-coffin-bread", name: "棺材板", desc: "炸吐司盒，濃湯餡料", price: 75, cost: 32, research: 0, level: 1, county: "tainan", icon: "bun", pop: 1.65 },
+  { id: "tainan-shrimp-roll", name: "台南蝦捲", desc: "蝦漿酥脆，沾醬提鮮", price: 85, cost: 36, research: 0, level: 1, county: "tainan", icon: "fried", pop: 1.65 },
+  { id: "kaohsiung-duck-rice", name: "高雄鴨肉飯", desc: "鴨油淋飯，香氣逼人", price: 95, cost: 40, research: 0, level: 1, county: "kaohsiung", icon: "bowl", pop: 1.8 },
+  { id: "kaohsiung-papaya-milk", name: "木瓜牛奶", desc: "六合夜市，濃醇木瓜香", price: 70, cost: 29, research: 0, level: 1, county: "kaohsiung", icon: "drink", pop: 1.65 },
+  { id: "kaohsiung-grilled-squid-kaohsiung", name: "旗津烤小卷", desc: "現烤小卷，海味十足", price: 140, cost: 59, research: 0, level: 1, county: "kaohsiung", icon: "seafood", pop: 1.65 },
+  { id: "taichung-sausage-rice-fengjia", name: "逢甲大腸包小腸", desc: "逢甲排隊王，蒜香爆棚", price: 105, cost: 44, research: 0, level: 1, county: "taichung", icon: "sausage", pop: 1.95 },
+  { id: "taichung-bubble-tea-fengjia", name: "逢甲珍珠奶茶", desc: "珍奶發源地，Q彈珍珠", price: 75, cost: 32, research: 0, level: 1, county: "taichung", icon: "drink", pop: 1.8 },
+  { id: "taichung-sun-cake", name: "台中太陽餅", desc: "酥皮麥芽，台中伴手禮", price: 70, cost: 29, research: 0, level: 1, county: "taichung", icon: "sweet", pop: 1.8 },
+  { id: "taipei-shilin-sausage", name: "士林大香腸", desc: "炭烤大香腸，士林招牌", price: 105, cost: 44, research: 0, level: 1, county: "taipei", icon: "sausage", pop: 1.95 },
+  { id: "taipei-big-small-cake", name: "大餅包小餅", desc: "士林夜市，酥脆雙層餅", price: 70, cost: 29, research: 0, level: 1, county: "taipei", icon: "sweet", pop: 1.8 },
+  { id: "taipei-herbal-ribs", name: "藥燉排骨", desc: "士林藥燉，湯濃肉嫩", price: 110, cost: 46, research: 0, level: 1, county: "taipei", icon: "soup", pop: 1.8 },
+];
+const MENU_ALL: MenuItem[] = [
+  ...MENU.map((m) => ({ ...m, county: "", icon: "", pop: 1 })),
+  ...COUNTY_MENU,
+];
+const countyDishIds = (countyId: string): string[] =>
+  COUNTY_MENU.filter((m) => m.county === countyId).map((m) => m.id);
+/** 菜單正規化：移除非目前縣市的在地菜、補上目前縣市在地菜 */
+function withCountyMenu(menu: string[], countyId: string): string[] {
+  const keep = menu.filter((id) => {
+    const item = MENU_ALL.find((m) => m.id === id);
+    return item && (!item.county || item.county === countyId);
+  });
+  for (const id of countyDishIds(countyId)) {
+    if (!keep.includes(id)) keep.push(id);
+  }
+  return keep.length > 0 ? keep : ["salted-chicken", "winter-melon", ...countyDishIds(countyId)];
+}
+
+const countyOf = (id: string): County =>
+  COUNTIES.find((c) => c.id === id) ?? COUNTIES[0]!;
+// 縣市差異：人潮多租金多；生活水準高（難度高）價格容忍度較高
+// （定價彈性較寬、漲價扣口碑較慢、客人理想價格上移）。
+const TIER_MOD = [
+  null,
+  { crowd: 0.8, rent: 0.6, priceTol: 0.9 },
+  { crowd: 0.9, rent: 0.8, priceTol: 0.95 },
+  { crowd: 1.0, rent: 1.0, priceTol: 1.0 },
+  { crowd: 1.15, rent: 1.35, priceTol: 1.1 },
+  { crowd: 1.3, rent: 1.7, priceTol: 1.2 },
+] as const;
+function countyMod(c: County) {
+  const base = TIER_MOD[c.tier]!;
+  // 同難度內依規模順序微調，順序越後人潮租金略高
+  const step = (c.order - 1) * 0.004;
+  return {
+    crowd: base.crowd + step,
+    rent: base.rent + step * 1.5,
+    priceTol: base.priceTol,
+  };
+}
+// 評級門檻（依難度縮放）：攤位等級 / 該縣市累計營業額 / 口碑（0–100）
+type GradeReq = { level: number; revenue: number; rep: number };
+const GRADE_REQS: Record<number, Record<"C" | "B" | "A" | "S", GradeReq>> = {
+  1: { C: { level: 1, revenue: 3000, rep: 35 }, B: { level: 2, revenue: 8000, rep: 45 }, A: { level: 2, revenue: 14000, rep: 52 }, S: { level: 2, revenue: 20000, rep: 60 } },
+  2: { C: { level: 1, revenue: 6000, rep: 40 }, B: { level: 2, revenue: 16000, rep: 52 }, A: { level: 3, revenue: 28000, rep: 62 }, S: { level: 3, revenue: 40000, rep: 70 } },
+  3: { C: { level: 2, revenue: 12000, rep: 48 }, B: { level: 3, revenue: 32000, rep: 60 }, A: { level: 3, revenue: 56000, rep: 70 }, S: { level: 4, revenue: 80000, rep: 78 } },
+  4: { C: { level: 3, revenue: 24000, rep: 55 }, B: { level: 4, revenue: 64000, rep: 68 }, A: { level: 4, revenue: 112000, rep: 78 }, S: { level: 5, revenue: 160000, rep: 86 } },
+  5: { C: { level: 4, revenue: 48000, rep: 62 }, B: { level: 5, revenue: 128000, rep: 75 }, A: { level: 5, revenue: 224000, rep: 85 }, S: { level: 6, revenue: 320000, rep: 93 } },
+};
+type CountyStat = { revenue: number; customers: number; bestLevel: number; bestRep: number; sAt?: string };
+const emptyCountyStat = (): CountyStat =>
+  ({ revenue: 0, customers: 0, bestLevel: 1, bestRep: 0 });
+function gradeOf(c: County, st: CountyStat | undefined): "" | "C" | "B" | "A" | "S" {
+  if (!st) return "";
+  const reqs = GRADE_REQS[c.tier]!;
+  for (const g of ["S", "A", "B", "C"] as const) {
+    const r = reqs[g];
+    if (st.bestLevel >= r.level && st.revenue >= r.revenue && st.bestRep >= r.rep) return g;
+  }
+  return "";
+}
+// 客人出沒縣市：白卡常客全台出沒；藍卡起依稀有度分配到中高難度縣市，
+// 稀有角色（金/暗金）只在難度 4–5 縣市出現。未列 = 全台。
+const GUEST_COUNTY: Record<string, string> = {
+  c9: "taoyuan",
+  k4: "yilan", k5: "keelung", k7: "hsinchu-city", k9: "miaoli",
+  k10: "yunlin", k12: "chiayi-city", k14: "pingtung", k19: "nantou",
+  k20: "changhua", k23: "hsinchu-county", k24: "chiayi-county",
+  k27: "yilan", k28: "keelung",
+  k2: "taoyuan", k6: "hsinchu-city", k8: "chiayi-city", k13: "changhua",
+  k16: "pingtung", k18: "taoyuan", k22: "newtaipei", k26: "tainan",
+  k29: "kaohsiung", k30: "newtaipei",
+  k1: "taipei", k3: "taichung", k11: "kaohsiung", k15: "tainan",
+  k21: "newtaipei", k25: "taipei",
+  k17: "taichung", bp1: "taipei", bp2: "taichung",
+  bp3: "kaohsiung", bp4: "tainan",
+};
+function pickGuestCard(archetype: string, countyId = ""): string {
+  const rawPool = ARCHETYPE_LOOKS[archetype] ?? ALL_LOOKS;
+  // 縣市限定客人只在該縣市出現；池被濾空時退回全台常客
+  const filtered = countyId
+    ? rawPool.filter((id) => !GUEST_COUNTY[id] || GUEST_COUNTY[id] === countyId)
+    : rawPool;
+  const pool = filtered.length > 0 ? filtered
+    : ALL_LOOKS.filter((id) => !GUEST_COUNTY[id]);
   const weights = pool.map((id) => RARITY_WEIGHT[GUEST_CARD_RARITY[id] ?? "white"] ?? 10);
   let roll = Math.random() * weights.reduce((a, b) => a + b, 0);
   for (let i = 0; i < pool.length; i++) {
@@ -653,6 +847,11 @@ const settlementSchema = z.object({
     id: z.string(), name: z.string(), role: z.string(),
     before: z.number(), after: z.number(), delta: z.number(),
   })).default([]),
+  // 台灣地圖挑戰：今晚進駐縣市、結算後評級、剛解鎖的下一個縣市名稱
+  countyName: z.string().default(""),
+  countyGrade: z.string().default(""),
+  countyUnlockedName: z.string().default(""),
+  nightKingNow: z.boolean().default(false),
 });
 
 const stateSchema = z.object({
@@ -733,6 +932,17 @@ const stateSchema = z.object({
   // 逐擺設配色（2026-12-30）：decorId -> themeId，每個擺設各自換色；
   // seats 同步 frontTheme（前景桌椅）。未設定 = 夜市紅。
   decorColors: z.record(z.string(), z.string()).default({}),
+  // 台灣地圖挑戰：目前進駐縣市、已解鎖到第幾個（1–22，依規模順序）、
+  // 每縣市累計營業額/客人/最高攤位等級/最高口碑（評級依據，跨縣市保留）
+  countyId: z.string().default("lienchiang"),
+  countyUnlocked: z.number().default(1),
+  countyStats: z.record(z.string(), z.object({
+    revenue: z.number(), customers: z.number(),
+    bestLevel: z.number(), bestRep: z.number(),
+    sAt: z.string().optional(), // S 級徽章取得日期 YYYY-MM-DD
+  })).default({}),
+  // 22 縣市全 S = 台灣夜市王（稱號＋金招牌）
+  nightKing: z.boolean().default(false),
 });
 type GameState = z.infer<typeof stateSchema>;
 type Settlement = z.infer<typeof settlementSchema>;
@@ -749,7 +959,7 @@ function freshState(): GameState {
     totalProfit: 0,
     bestProfit: 0,
     rainyBest: 0,
-    menu: ["salted-chicken", "winter-melon"],
+    menu: ["salted-chicken", "winter-melon", ...countyDishIds("lienchiang")],
     staff: [],
     staffRoster: [],
     staffRoles: { owner: "cook" },
@@ -795,6 +1005,10 @@ function freshState(): GameState {
     frontThemes: ["night-red"],
     frontTheme: "night-red",
     decorColors: {},
+    countyId: "lienchiang",
+    countyUnlocked: 1,
+    countyStats: {},
+    nightKing: false,
   };
 }
 
@@ -817,7 +1031,7 @@ function sanitizeState(raw: unknown): GameState {
     ? [...new Set(v.filter((x): x is string =>
         typeof x === "string" && (!allowed || allowed.has(x))))]
     : [];
-  const menuIds = new Set(MENU.map((m) => m.id));
+  const menuIds = new Set(MENU_ALL.map((m) => m.id));
   const menu = strArr(r.menu, menuIds);
   const staffIds = new Set(STAFF_CARDS.map((c) => c.id));
   const rosterMap = new Map<string, number>();
@@ -901,8 +1115,7 @@ function sanitizeState(raw: unknown): GameState {
     totalProfit: clampInt(r.totalProfit, -100_000_000, 100_000_000, 0),
     bestProfit: clampInt(r.bestProfit, -1_000_000, 100_000_000, 0),
     rainyBest: clampInt(r.rainyBest, 0, 100_000, 0),
-    // 菜單至少要有能賣的東西，空菜單會讓備料與開攤直接卡死
-    menu: menu.length > 0 ? menu : base.menu,
+    // menu 在下方縣市遷移段一併正規化（補目前縣市在地菜）
     staff: strArr(r.staff, new Set(Object.keys(LEGACY_STAFF_MAP))),
     staffRoster: [...rosterMap.entries()].map(([cardId, copies]) => ({ cardId, copies })),
     staffRoles,
@@ -982,6 +1195,51 @@ function sanitizeState(raw: unknown): GameState {
         if (typeof v === "string" && ownedThemes.has(v)) out[d.id] = v;
       }
       return out;
+    })(),
+    ...(() => {
+      // 台灣地圖挑戰存檔遷移：舊存檔（無 countyStats）進度歸入
+      // 第一個縣市（連江），員工與收藏不動。營業額以近 14 晚結算
+      // 營收與累計淨利取大者估計，避免老玩家評級從零開始。
+      const stats: Record<string, CountyStat> = {};
+      if (r.countyStats && typeof r.countyStats === "object" && !Array.isArray(r.countyStats)) {
+        for (const c of COUNTIES) {
+          const v = (r.countyStats as Record<string, unknown>)[c.id];
+          if (!v || typeof v !== "object") continue;
+          const o = v as Record<string, unknown>;
+          stats[c.id] = {
+            revenue: clampInt(o.revenue, 0, 1_000_000_000, 0),
+            customers: clampInt(o.customers, 0, 1_000_000_000, 0),
+            bestLevel: clampInt(o.bestLevel, 1, STALL_LEVELS.length, 1),
+            bestRep: clampInt(o.bestRep, 0, 100, 0),
+            ...(typeof o.sAt === "string" && /^\d{4}-\d{2}-\d{2}$/.test(o.sAt)
+              ? { sAt: o.sAt } : {}),
+          };
+        }
+      }
+      if (Object.keys(stats).length === 0 && nightCount > 0) {
+        const histRevenue = history.reduce((a, h) => a + Math.max(0, h.revenue), 0);
+        stats[COUNTIES[0]!.id] = {
+          revenue: Math.max(histRevenue,
+            clampInt(r.totalProfit, 0, 100_000_000, 0)),
+          customers: clampInt(r.totalCustomers, 0, 1_000_000_000, 0),
+          bestLevel: clampInt(r.stallLevel, 1, STALL_LEVELS.length, 1),
+          bestRep: clampInt(r.reputation, 0, 100, base.reputation),
+        };
+      }
+      // 分級解鎖：countyUnlocked = 已解鎖最高難度（1–5）。
+      // 依已 S 最高難度推算（舊存檔 order 制自動轉換）：任一縣市
+      // S 級開放下一難度全部縣市任選，開局難度 1 五縣市任選。
+      let unlocked = 1;
+      for (const c of COUNTIES) {
+        if (gradeOf(c, stats[c.id]) === "S") {
+          unlocked = Math.max(unlocked, Math.min(5, c.tier + 1));
+        }
+      }
+      const countyId = typeof r.countyId === "string"
+        && COUNTIES.some((c) => c.id === r.countyId)
+        ? r.countyId : COUNTIES[0]!.id;
+      const nightKing = COUNTIES.every((c) => gradeOf(c, stats[c.id]) === "S");
+      return { countyId, countyUnlocked: unlocked, countyStats: stats, nightKing, menu: withCountyMenu(menu.length > 0 ? menu : base.menu, countyId) };
     })(),
   };
 }
@@ -1366,7 +1624,7 @@ function themeForNight(nightCount: number): ThemeWeek | null {
 type MarketMove = { dishId: string; name: string; costPct: number };
 function marketForNight(state: GameState, night: number): MarketMove[] {
   if (night === 0 && !state.veteran) return [];
-  const owned = MENU.filter((m) => state.menu.includes(m.id));
+  const owned = MENU_ALL.filter((m) => state.menu.includes(m.id));
   if (owned.length < 2) return [];
   const upIdx = Math.floor(rand01(state.seed ^ 0x9e3779b9, night * 3 + 1) * owned.length);
   let downIdx = Math.floor(rand01(state.seed ^ 0x85ebca6b, night * 3 + 2) * owned.length);
@@ -1417,6 +1675,8 @@ const catalogSchema = z.object({
   menu: z.array(z.object({
     id: z.string(), name: z.string(), desc: z.string(),
     price: z.number(), cost: z.number(), research: z.number(), level: z.number(),
+    county: z.string().default(""), icon: z.string().default(""),
+    pop: z.number().default(1),
   })),
   staffCards: z.array(z.object({
     id: z.string(), name: z.string(), desc: z.string(), rarity: z.string(),
@@ -1451,6 +1711,17 @@ const catalogSchema = z.object({
   bonds: z.array(z.object({
     id: z.string(), name: z.string(), members: z.array(z.string()), desc: z.string(),
   })),
+  // 台灣地圖挑戰：22 縣市（依規模順序 1–22）＋評級門檻＋縣市係數
+  counties: z.array(z.object({
+    id: z.string(), order: z.number(), name: z.string(), market: z.string(),
+    tier: z.number(), lat: z.number(), lng: z.number(), badge: z.string(),
+    crowd: z.number(), rent: z.number(), priceTol: z.number(),
+    reqs: z.record(z.string(), z.object({
+      level: z.number(), revenue: z.number(), rep: z.number(),
+    })),
+  })).default([]),
+  // 客人出沒縣市（guestCardId -> countyId；未列 = 全台出沒）
+  guestCounty: z.record(z.string(), z.string()).default({}),
 });
 
 const tonightSchema = z.object({
@@ -2029,13 +2300,18 @@ export const Actions = {
         recordsReset: false,
         state,
         catalog: {
-          menu: [...MENU], staffCards: STAFF_CARDS, ownerCard: OWNER_CARD,
+          menu: MENU_ALL.map((m) => ({ ...m })), staffCards: STAFF_CARDS, ownerCard: OWNER_CARD,
           gacha: { ...GACHA }, decor: [...DECOR],
           frontThemes: FRONT_THEMES.map((t) => ({ ...t })),
           stallLevels: [...STALL_LEVELS], milestones: [...MILESTONES],
           bonds: STAFF_BONDS.map((b) => ({
             id: b.id, name: b.name, members: [...b.members], desc: b.desc,
           })),
+          counties: COUNTIES.map((c) => ({
+            ...c, ...countyMod(c),
+            reqs: GRADE_REQS[c.tier] as Record<string, GradeReq>,
+          })),
+          guestCounty: { ...GUEST_COUNTY },
         },
         tonight: {
           eventId: event.id,
@@ -2050,6 +2326,7 @@ export const Actions = {
             let base = (14 + state.menu.length * 1.5 + decorDemand
               + state.reputation * 0.2 + (state.stallLevel - 1) * 6) * team.demandMult;
             base *= event.demandMult;
+            base *= countyMod(countyOf(state.countyId)).crowd;
             const theme = themeForNight(state.nightCount);
             if (theme) base *= theme.demandMult;
             if (base > cap * 1.3) {
@@ -2066,7 +2343,7 @@ export const Actions = {
             // 隨機浮動 0.88–1.12 給區間）：玩家不用猜備多少。
             const unlock = unlocks(state);
             if (unlock.tutorial) {
-              return { demandLow: 16, demandHigh: 16, capacity: 16, suggestedPrep: 24, prepCap: prepCapForLevel(state.stallLevel), rentEstimate: rentFor(state.nightCount, state.stallLevel).rent };
+              return { demandLow: 16, demandHigh: 16, capacity: 16, suggestedPrep: 24, prepCap: prepCapForLevel(state.stallLevel), rentEstimate: Math.round(rentFor(state.nightCount, state.stallLevel).rent * countyMod(countyOf(state.countyId)).rent) };
             }
             const team = teamEffects(state, !unlock.staff);
             const decorDemand = DECOR.filter((d) => state.decor.includes(d.id))
@@ -2074,6 +2351,7 @@ export const Actions = {
             let base = (14 + state.menu.length * 1.5 + decorDemand
               + state.reputation * 0.2 + (state.stallLevel - 1) * 6) * team.demandMult;
             base *= event.demandMult;
+            base *= countyMod(countyOf(state.countyId)).crowd;
             const theme = themeForNight(state.nightCount);
             if (theme) base *= theme.demandMult;
             base *= team.bondDemandMult;
@@ -2092,7 +2370,7 @@ export const Actions = {
               // 天天售完撲空被扣口碑（100 晚實測浪費近乎 0、走掉 37 位/晚）。
               suggestedPrep: Math.max(10, Math.min(prepCapForLevel(state.stallLevel), Math.round(servable * 1.95))),
               prepCap: prepCapForLevel(state.stallLevel),
-              rentEstimate: rentFor(state.nightCount, state.stallLevel).rent,
+              rentEstimate: Math.round(rentFor(state.nightCount, state.stallLevel).rent * countyMod(countyOf(state.countyId)).rent),
             };
           })(),
           theme: (() => {
@@ -2183,7 +2461,7 @@ export const Actions = {
       // 定價與專注第 4 晚才解鎖，之前一律原價 + 均衡。
       const focus = unlock.pricing ? args.focus : "balanced" as const;
 
-      const ownedMenu = MENU.filter((m) => state.menu.includes(m.id));
+      const ownedMenu = MENU_ALL.filter((m) => state.menu.includes(m.id));
       const avgPrice = ownedMenu.reduce((a, m) => a + m.price, 0) / Math.max(ownedMenu.length, 1);
       const avgCost = ownedMenu.reduce((a, m) => a + m.cost, 0) / Math.max(ownedMenu.length, 1);
       const decorDemand = DECOR.filter((d) => state.decor.includes(d.id))
@@ -2206,7 +2484,7 @@ export const Actions = {
           prepStock.set(m.id, args.prepByDish.find((x) => x.id === m.id)?.qty ?? 0);
         }
       } else {
-        const weights = ownedMenu.map((m) => Math.max(2, 14 - m.price / 9));
+        const weights = ownedMenu.map((m) => Math.max(2, 14 - m.price / 9) * m.pop);
         const wSum = weights.reduce((a, b) => a + b, 0);
         let assigned = 0;
         ownedMenu.forEach((m, i) => {
@@ -2270,7 +2548,10 @@ export const Actions = {
       // 員工魅力（帥/甜）直接拉買氣：點餐/給餐的人最有效。
       let demand = (14 + state.menu.length * 1.5 + decorDemand
         + state.reputation * 0.2 + (state.stallLevel - 1) * 6) * team.demandMult;
+      const county = countyOf(state.countyId);
+      const cMod = countyMod(county);
       demand *= event.demandMult * option.demandMult;
+      demand *= cMod.crowd; // 縣市人潮：大夜市人多、小夜市人少
       const theme = themeForNight(state.nightCount);
       if (theme) demand *= theme.demandMult;
       // 逐品項定價：每道菜各自加減 %；整體人流看平均調整幅度
@@ -2281,7 +2562,8 @@ export const Actions = {
       const avgPricePct = ownedMenu.length > 0
         ? ownedMenu.reduce((a, m) => a + pctOf(m.id), 0) / ownedMenu.length
         : 0;
-      demand *= Math.pow(1 + avgPricePct / 100, -1.6);
+      // 價格容忍度：生活水準高地區彈性較寬（漲價掉客較少）
+      demand *= Math.pow(1 + avgPricePct / 100, -1.6 / cMod.priceTol);
       if (focus === "quality") demand *= 0.98;
       // 羈絆買氣 + 連續獲利氣勢（連勝 2 晚起，每晚 +1%，上限 +6%）
       demand *= team.bondDemandMult;
@@ -2335,7 +2617,7 @@ export const Actions = {
         { id: "health", label: "養生客", weight: 5, big: 0.35 },
         { id: "delivery", label: "外送員", weight: 4, big: 0.3 },
       ] as const;
-      const DRINKS = new Set(["winter-melon", "bubble-tea", "mango-ice"]);
+      const DRINKS = new Set(MENU_ALL.filter((m) => ["winter-melon", "bubble-tea", "mango-ice"].includes(m.id) || m.icon === "drink" || m.icon === "ice").map((m) => m.id));
       const ADD_ONS: { label: string; price: number; chance: number }[] = [
         { label: "加辣", price: 0, chance: 0.3 },
         { label: "九層塔多一點", price: 0, chance: 0.22 },
@@ -2357,7 +2639,7 @@ export const Actions = {
           : stock ? ownedMenu.filter((m) => (stock.get(m.id) ?? 0) > 0)
           : ownedMenu;
         if (use.length === 0) return null;
-        const weights = use.map((m) => Math.max(2, 14 - (m.price * (1 + pctOf(m.id) / 100)) / 9));
+        const weights = use.map((m) => Math.max(2, 14 - (m.price * (1 + pctOf(m.id) / 100)) / 9) * m.pop);
         let roll = Math.random() * weights.reduce((a, b) => a + b, 0);
         for (let i = 0; i < use.length; i++) {
           roll -= weights[i] ?? 0;
@@ -2421,7 +2703,7 @@ export const Actions = {
           .slice(0, demanding ? 3 : 2).map((a) => a.label);
         return {
           items, addOns, archetype: archetype.id as string, persona,
-          cardId: pickGuestCard(archetype.id),
+          cardId: pickGuestCard(archetype.id, state.countyId),
         };
       });
 
@@ -2556,7 +2838,9 @@ export const Actions = {
         ? Math.round(Math.min(regularVisits, 6) * (8 + Math.random() * 12)) : 0;
       // 失敗壓力：租金累進（週漲 × Lv.4 起等級加成，見 rentFor），
       // 原地踏步會被成本追上，逼玩家擴建/調價/換策略。
-      const { rent, mult: rentMult } = rentFor(state.nightCount, state.stallLevel);
+      const rentBase = rentFor(state.nightCount, state.stallLevel);
+      const rent = Math.round(rentBase.rent * cMod.rent); // 縣市租金
+      const rentMult = rentBase.mult * cMod.rent;
       let otherCost = 0;
       // 品質專注用更好的食材，均衡次之；速度專注省下這筆。
       // 品質食材成本隨等級上升（名店的客人嘴更刁，Lv.6 每位 +7 元）
@@ -2601,7 +2885,8 @@ export const Actions = {
       let ratingGood = 0, ratingOk = 0, ratingBad = 0;
       let sumSpeed = 0, sumQuality = 0, sumPrice = 0;
       for (const plan of orderPlan.slice(0, served)) {
-        const ideal = PRICE_IDEAL[plan.archetype] ?? 0;
+        const ideal = (PRICE_IDEAL[plan.archetype] ?? 0)
+          + (cMod.priceTol - 1) * 20; // 高生活水準地區理想價格上移
         const basketPct = plan.items.length > 0
           ? plan.items.reduce((a, id) => a + pctOf(id), 0) / plan.items.length
           : avgPricePct;
@@ -2661,7 +2946,7 @@ export const Actions = {
       // 漲價取捨：口碑慢慢掉（平均 +5% 約 -1、+10% -2、+20% -4），
       // 長期漲價拿口碑換利潤；降價不直接加口碑（靠價格符合拉好評）。
       if (!unlock.tutorial && avgPricePct > 0) {
-        repPrice -= Math.round(avgPricePct / 5);
+        repPrice -= Math.round(avgPricePct / (5 * cMod.priceTol));
       }
       repOther += team.bondRepAdd;
       // 走掉總扣分封頂 -6：人潮爆量、急性子走人、售完、產能滿是同一件事，
@@ -2861,6 +3146,37 @@ export const Actions = {
         attribution.push("教學夜：售完與浪費都不扣口碑，安心練手");
       }
 
+      // 台灣地圖挑戰：今晚營業額/客人記入進駐縣市，更新評級；
+      // 拿到 S 級解鎖下一個縣市並給特色徽章，22 全 S = 夜市王。
+      const cStat = state.countyStats[county.id] ?? emptyCountyStat();
+      const gradeBefore = gradeOf(county, cStat);
+      cStat.revenue += Math.max(0, revenue);
+      cStat.customers += served;
+      cStat.bestLevel = Math.max(cStat.bestLevel, state.stallLevel);
+      cStat.bestRep = Math.max(cStat.bestRep,
+        Math.max(0, Math.min(100, state.reputation + repDelta)));
+      state.countyStats[county.id] = cStat;
+      const countyGrade = gradeOf(county, cStat);
+      let countyUnlockedName = "";
+      if (countyGrade === "S" && gradeBefore !== "S") {
+        if (!cStat.sAt) cStat.sAt = today;
+        notes.push(`🏅 ${county.name}・${county.market} 拿到 S 級！獲得「${county.badge}」`);
+        if (county.tier >= state.countyUnlocked && county.tier < 5) {
+          state.countyUnlocked = county.tier + 1;
+          countyUnlockedName = `難度 ${county.tier + 1} 縣市`;
+          const names = COUNTIES.filter((c) => c.tier === county.tier + 1)
+            .map((c) => c.name).join("、");
+          notes.push(`🗺️ 難度 ${county.tier + 1} 解鎖：${names} 任選進駐，到地圖頁切換（切換等同重新開始，員工與收藏保留）`);
+        }
+      }
+      const nightKingNow = !state.nightKing
+        && COUNTIES.every((c) => gradeOf(c, state.countyStats[c.id]) === "S");
+      if (nightKingNow) {
+        state.nightKing = true;
+        notes.push("👑 22 縣市全 S 級——台灣夜市王誕生！金招牌掛起來了");
+      }
+      attribution.push(`縣市：${county.name}・${county.market}（難度 ${county.tier}，人潮 ×${cMod.crowd.toFixed(2)}、租金 ×${cMod.rent.toFixed(2)}、價格容忍 ×${cMod.priceTol.toFixed(2)}）${countyGrade ? `，目前評級 ${countyGrade}` : ""}`);
+
       const settlement: Settlement = {
         night: state.nightCount + 1,
         eventTitle: unlock.tutorial ? "教學夜" : event.title,
@@ -2902,6 +3218,10 @@ export const Actions = {
         attribution,
         themeName: theme?.name ?? "",
         staminaChanges,
+        countyName: `${county.name}・${county.market}`,
+        countyGrade,
+        countyUnlockedName,
+        nightKingNow,
       };
 
       if (wasteFee > 0) notes.push(`浪費 ${waste} 份，處理費 -${wasteFee} 元（超過 10 份每份 8 元，已計入其他支出）`);
@@ -2996,7 +3316,7 @@ export const Actions = {
       const share = potential > 0 ? extraServed / potential : 0;
       const bonusShoutServed = Math.round(shoutPotential * share);
       const bonusTacticServed = Math.round(tacticPotential * share);
-      const ownedMenu = MENU.filter((m) => state.menu.includes(m.id));
+      const ownedMenu = MENU_ALL.filter((m) => state.menu.includes(m.id));
       const avgPrice = ownedMenu.reduce((a, m) => a + m.price, 0) / Math.max(ownedMenu.length, 1);
       const avgRevenue = current.served > 0 ? current.revenue / current.served : avgPrice * 1.6;
       const extraRevenue = Math.round(extraServed * avgRevenue);
@@ -3145,8 +3465,11 @@ export const Actions = {
       const unlock = unlocks(state);
       if (args.kind === "menu") {
         if (!unlock.night5) return fail("菜單研發第 5 晚解鎖");
-        const item = MENU.find((m) => m.id === args.id);
+        const item = MENU_ALL.find((m) => m.id === args.id);
         if (!item) return fail("找不到這個品項");
+        if (item.county && item.county !== state.countyId) {
+          return fail(`「${item.name}」是${countyOf(item.county).name}在地菜，進駐該縣市才賣得到`);
+        }
         if (state.menu.includes(item.id)) return fail("已經研發過了");
         if (state.stallLevel < item.level) return fail(`需要攤位 Lv.${item.level} 才能研發`);
         if (state.money < item.research) return fail("錢不夠，先多賣幾晚吧");
@@ -3204,15 +3527,62 @@ export const Actions = {
         if (args.id !== String(next.level)) {
           return fail("攤位等級已變更，請重新整理後再確認擴建");
         }
-        if (state.totalCustomers < next.needCustomers) return fail(`需要累計 ${next.needCustomers} 位客人`);
+        // 擴建門檻看本縣市累計客人（切換縣市重新開始，逐縣市挑戰）
+        const countyCustomers = state.countyStats[state.countyId]?.customers ?? 0;
+        if (countyCustomers < next.needCustomers) return fail(`需要本縣市累計 ${next.needCustomers} 位客人（目前 ${countyCustomers}）`);
         if (state.reputation < next.needRep) return fail(`需要口碑 ${next.needRep}`);
         if (state.money < next.upgradeCost) return fail("升級費用不夠");
         state.money -= next.upgradeCost;
         state.stallLevel = next.level;
         state.reputation = Math.min(100, state.reputation + 3);
+        const cs = state.countyStats[state.countyId] ?? emptyCountyStat();
+        cs.bestLevel = Math.max(cs.bestLevel, state.stallLevel);
+        cs.bestRep = Math.max(cs.bestRep, state.reputation);
+        state.countyStats[state.countyId] = cs;
       }
       await mustSaveState(ctx, account, state);
       return { ok: true, message };
+    },
+  }),
+
+  switchCounty: defineAction({
+    description: "切換進駐縣市（台灣地圖挑戰）：攤位等級、錢、菜單、佈置與口碑重新開始，員工與客人收藏跨縣市保留。",
+    request: z.object({ ...authFields, countyId: z.string().min(1).max(40) }),
+    response: z.object({ ok: z.boolean(), message: z.string() }),
+    async handler(ctx, args) {
+      const { account, state } = await loadAccount(ctx, args);
+      const fail = (message: string) => ({ ok: false, message });
+      const target = COUNTIES.find((c) => c.id === args.countyId);
+      if (!target) return fail("找不到這個縣市");
+      if (target.tier > state.countyUnlocked) {
+        return fail(`「${target.name}」是難度 ${target.tier}，先把任一難度 ${target.tier - 1} 縣市挑戰到 S 級解鎖`);
+      }
+      if (target.id === state.countyId) return fail("已經進駐這個縣市了");
+      // 開局選縣市（還沒開攤過）：只換進駐地，不重置任何東西
+      if (state.nightCount === 0) {
+        state.countyId = target.id;
+        state.menu = withCountyMenu(state.menu, target.id);
+        await mustSaveState(ctx, account, state);
+        return { ok: true, message: `進駐${target.name}・${target.market}，在地菜單解鎖，開攤大吉！` };
+      }
+      // 切換等同重新開始：攤位/錢/菜單/佈置/口碑重置；
+      // 員工名冊、訓練、客人收藏、里程碑、累計晚數跨縣市保留。
+      state.countyId = target.id;
+      state.money = 3000;
+      state.reputation = 20;
+      state.stallLevel = 1;
+      state.menu = ["salted-chicken", "winter-melon", ...countyDishIds(target.id)];
+      state.decor = [];
+      state.decorColors = {};
+      state.profitStreak = 0;
+      const cs = state.countyStats[target.id] ?? emptyCountyStat();
+      cs.bestLevel = Math.max(cs.bestLevel, 1);
+      state.countyStats[target.id] = cs;
+      await mustSaveState(ctx, account, state);
+      return {
+        ok: true,
+        message: `進駐第 ${target.order} 站 ${target.name}・${target.market}！攤位重新開始，員工與收藏都跟著你`,
+      };
     },
   }),
 

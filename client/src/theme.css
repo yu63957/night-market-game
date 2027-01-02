@@ -195,13 +195,7 @@ button {
 /* 人物動作改由 Character.tsx 分層骨架即時計算（頭/軀幹/雙臂/雙腿），
    不再用整張圖的 CSS 搖晃動畫。 */
 
-@media (prefers-reduced-motion: reduce) {
-  .anim-bob, .anim-steam, .anim-bulb, .anim-coin, .anim-neon, .anim-rain,
-  .anim-bob-slow, .anim-bell, .anim-flag, .anim-pop-in, .anim-flip-in, .anim-chat-bubble,
-  .anim-tactic-ready, .anim-key-visual {
-    animation: none;
-  }
-}
+/* 2027-01-02 使用者：取消裝置「減少動態」例外，動畫照常播放。 */
 
 /* 手機橫向：壓縮 HUD 與面板，場景多留一點 */
 @media (orientation: landscape) and (max-height: 500px) {

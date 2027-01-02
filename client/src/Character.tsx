@@ -772,11 +772,202 @@ export const EMOTES: Record<string, string> = {
 };
 
 // ------------------------------------------------------------------ dishes
+
+// 縣市在地菜圖示（2027-01-02）：66 道依種類共用像素形狀、
+// 各自配色，與既有菜色圖示同一 32x32 細像素格風格。
+const COUNTY_DISH_ART: Record<string, { kind: string; color: string; accent: string }> = {
+  "lienchiang-laojiu-noodles": { kind: "noodle", color: "#c98a4e", accent: "#8c4a2c" },
+  "lienchiang-mussels": { kind: "seafood", color: "#3a4a5c", accent: "#e8a13a" },
+  "lienchiang-jiguang-bun": { kind: "bun", color: "#d9a05a", accent: "#8c5a2c" },
+  "penghu-cactus-ice": { kind: "ice", color: "#d96a8a", accent: "#7ab86a" },
+  "penghu-cuttlefish-balls": { kind: "fried", color: "#e8ddc8", accent: "#c98a4e" },
+  "penghu-brown-sugar-cake": { kind: "sweet", color: "#8c5a34", accent: "#5c3a1e" },
+  "kinmen-gongtang": { kind: "sweet", color: "#e3c98f", accent: "#a8762c" },
+  "kinmen-kaoliang-sausage": { kind: "sausage", color: "#a8483e", accent: "#e3c98f" },
+  "kinmen-oyster-noodles": { kind: "noodle", color: "#b8a888", accent: "#5f7263" },
+  "taitung-custard-apple-ice": { kind: "ice", color: "#a8c686", accent: "#5f7a44" },
+  "taitung-rice-noodles": { kind: "noodle", color: "#e8e2d4", accent: "#a8762c" },
+  "taitung-fried-mahi": { kind: "fried", color: "#d9a05a", accent: "#3a6a8c" },
+  "hualien-bianshi": { kind: "soup", color: "#e8ddc8", accent: "#c65a4e" },
+  "hualien-bomb-scallion-pancake": { kind: "fried", color: "#e3b45c", accent: "#f0d488" },
+  "hualien-mochi": { kind: "sweet", color: "#f4ecdc", accent: "#b08e62" },
+  "nantou-nantou-noodles": { kind: "noodle", color: "#d9a05a", accent: "#7a4a2c" },
+  "nantou-shaoxing-sausage": { kind: "sausage", color: "#9c4a3a", accent: "#e8c98a" },
+  "nantou-passionfruit-ice": { kind: "ice", color: "#e8a13a", accent: "#7a3a5c" },
+  "miaoli-hakka-bantiao": { kind: "noodle", color: "#f0e6d2", accent: "#5f7263" },
+  "miaoli-hakka-stirfry": { kind: "fried", color: "#a8762c", accent: "#5f7263" },
+  "miaoli-strawberry-daifuku": { kind: "sweet", color: "#e58aa5", accent: "#c0392b" },
+  "yunlin-duck-soup": { kind: "soup", color: "#c98a4e", accent: "#7a4a2c" },
+  "yunlin-douliu-bawan": { kind: "bun", color: "#e8ddc8", accent: "#c65a4e" },
+  "yunlin-peanut-ice": { kind: "ice", color: "#e3c98f", accent: "#a8762c" },
+  "yilan-scallion-pancake-yilan": { kind: "fried", color: "#e3b45c", accent: "#5f9a72" },
+  "yilan-ox-tongue-biscuit": { kind: "sweet", color: "#e8c98a", accent: "#a8762c" },
+  "yilan-duck-shang": { kind: "fried", color: "#8c4a3a", accent: "#5c2e2a" },
+  "keelung-dingbian": { kind: "soup", color: "#e8e2d4", accent: "#a8762c" },
+  "keelung-nutrition-sandwich": { kind: "bun", color: "#d9a05a", accent: "#e58aa5" },
+  "keelung-bubble-ice": { kind: "ice", color: "#e3c98f", accent: "#a8762c" },
+  "chiayi-county-oyster-omelet-chiayi": { kind: "fried", color: "#e3b45c", accent: "#9a743c" },
+  "chiayi-county-fresh-oysters": { kind: "soup", color: "#b8c4c8", accent: "#5f7263" },
+  "chiayi-county-aiyu": { kind: "drink", color: "#e8d88a", accent: "#a8c686" },
+  "hsinchu-county-leicha": { kind: "drink", color: "#7a9a5c", accent: "#e3c98f" },
+  "hsinchu-county-beipu-bantiao": { kind: "noodle", color: "#f0e6d2", accent: "#8c5a34" },
+  "hsinchu-county-persimmon-cake": { kind: "sweet", color: "#d97a3a", accent: "#8c4a1e" },
+  "changhua-changhua-bawan": { kind: "bun", color: "#e8ddc8", accent: "#a8483e" },
+  "changhua-braised-pork-rice": { kind: "bowl", color: "#a8762c", accent: "#5c3a1e" },
+  "changhua-lukang-biscuit": { kind: "sweet", color: "#e8c98a", accent: "#b08e62" },
+  "pingtung-bluefin-sashimi": { kind: "seafood", color: "#c65a6a", accent: "#f4d8dc" },
+  "pingtung-wanluan-pork": { kind: "bowl", color: "#8c4a34", accent: "#5c2e1e" },
+  "pingtung-mung-bean-suan": { kind: "ice", color: "#c8d88a", accent: "#7a9a5c" },
+  "chiayi-city-turkey-rice": { kind: "bowl", color: "#e8ddc8", accent: "#d9a05a" },
+  "chiayi-city-fish-head-soup": { kind: "soup", color: "#c98a4e", accent: "#5f7263" },
+  "chiayi-city-douhua": { kind: "ice", color: "#f4ecdc", accent: "#a8c686" },
+  "hsinchu-city-rice-noodle-meatballs": { kind: "noodle", color: "#e8e2d4", accent: "#c98a8a" },
+  "hsinchu-city-temple-bawan": { kind: "bun", color: "#d98a6a", accent: "#8c3a2c" },
+  "hsinchu-city-shuirun-biscuit": { kind: "sweet", color: "#d9b88a", accent: "#8c5a34" },
+  "taoyuan-peach-ice": { kind: "ice", color: "#f0b8c8", accent: "#d96a8a" },
+  "taoyuan-mixian": { kind: "noodle", color: "#e8ddc8", accent: "#c65a4e" },
+  "taoyuan-daxi-tofu": { kind: "fried", color: "#8c5a34", accent: "#5c3a1e" },
+  "newtaipei-shenkeng-tofu": { kind: "fried", color: "#d3a856", accent: "#5f7263" },
+  "newtaipei-jiufen-taro": { kind: "ice", color: "#b89ac8", accent: "#e8a13a" },
+  "newtaipei-tamsui-agei": { kind: "bowl", color: "#d9a05a", accent: "#8c5a2c" },
+  "tainan-beef-soup": { kind: "soup", color: "#c65a4e", accent: "#5f7263" },
+  "tainan-coffin-bread": { kind: "bun", color: "#d9a05a", accent: "#f4ecdc" },
+  "tainan-shrimp-roll": { kind: "fried", color: "#e8a13a", accent: "#c65a4e" },
+  "kaohsiung-duck-rice": { kind: "bowl", color: "#e8ddc8", accent: "#a8762c" },
+  "kaohsiung-papaya-milk": { kind: "drink", color: "#f0a86a", accent: "#f4ecdc" },
+  "kaohsiung-grilled-squid-kaohsiung": { kind: "seafood", color: "#e8c8b8", accent: "#c65a4e" },
+  "taichung-sausage-rice-fengjia": { kind: "sausage", color: "#a8553f", accent: "#eee0c4" },
+  "taichung-bubble-tea-fengjia": { kind: "drink", color: "#ddb08a", accent: "#33261e" },
+  "taichung-sun-cake": { kind: "sweet", color: "#e8c98a", accent: "#c98a4e" },
+  "taipei-shilin-sausage": { kind: "sausage", color: "#a8483e", accent: "#e3c98f" },
+  "taipei-big-small-cake": { kind: "sweet", color: "#e3c98f", accent: "#a8762c" },
+  "taipei-herbal-ribs": { kind: "soup", color: "#8c5a34", accent: "#c65a4e" },
+};
+
+function CountyDishIcon({ art, common, outline }: {
+  art: { kind: string; color: string; accent: string };
+  common: Record<string, unknown>; outline: string;
+}) {
+  const { kind, color, accent } = art;
+  const bowl = (
+    <>
+      <rect x="2" y="17" width="28" height="3" fill="#dde3ea" />
+      <rect x="4" y="20" width="24" height="6" fill="#7d8ea3" />
+      <rect x="8" y="26" width="16" height="4" fill="#5c6c80" />
+      <rect x="2" y="17" width="2" height="3" fill={outline} />
+      <rect x="28" y="17" width="2" height="3" fill={outline} />
+      <rect x="8" y="28" width="16" height="2" fill={outline} />
+    </>
+  );
+  return (
+    <svg {...common}>
+      {(kind === "noodle" || kind === "soup" || kind === "bowl") && (
+        <>
+          <rect x="6" y="10" width="20" height="7" fill={color} />
+          <rect x="6" y="10" width="20" height="2" fill={accent} />
+          {[[9, 12], [15, 14], [21, 12]].map(([x = 0, y = 0], i) => (
+            <rect key={i} x={x} y={y} width="4" height="3" fill={accent} />
+          ))}
+          {kind === "noodle" && <rect x="20" y="2" width="2" height="10" fill="#b08e62" />}
+          {kind === "noodle" && <rect x="24" y="2" width="2" height="10" fill="#b08e62" />}
+          {bowl}
+        </>
+      )}
+      {kind === "fried" && (
+        <>
+          {[[5, 8], [13, 4], [21, 8]].map(([x = 0, y = 0], i) => (
+            <g key={i}>
+              <rect x={x} y={y} width="8" height="8" fill={color} />
+              <rect x={x} y={y} width="8" height="2" fill={accent} />
+              <rect x={x + 2} y={y + 4} width="2" height="2" fill={outline} opacity="0.35" />
+            </g>
+          ))}
+          {bowl}
+        </>
+      )}
+      {kind === "drink" && (
+        <>
+          <rect x="21" y="0" width="3" height="8" fill={accent} />
+          <rect x="7" y="6" width="18" height="3" fill="#f4ecdc" />
+          <rect x="8" y="9" width="16" height="20" fill={color} />
+          <rect x="8" y="9" width="16" height="4" fill={accent} opacity="0.55" />
+          <rect x="10" y="11" width="3" height="16" fill="rgba(255,255,255,.45)" />
+          <rect x="7" y="6" width="18" height="2" fill={outline} />
+          <rect x="8" y="9" width="2" height="21" fill={outline} />
+          <rect x="22" y="9" width="2" height="21" fill={outline} />
+          <rect x="8" y="28" width="16" height="2" fill={outline} />
+        </>
+      )}
+      {kind === "ice" && (
+        <>
+          <rect x="12" y="1" width="8" height="3" fill="#faf3e4" />
+          <rect x="8" y="4" width="16" height="4" fill={color} />
+          <rect x="5" y="8" width="22" height="7" fill={color} />
+          <rect x="5" y="13" width="22" height="2" fill={accent} />
+          {[[9, 6], [15, 3], [21, 7]].map(([x = 0, y = 0], i) => (
+            <rect key={i} x={x} y={y} width="4" height="4" fill={accent} />
+          ))}
+          {bowl}
+        </>
+      )}
+      {kind === "sweet" && (
+        <>
+          <rect x="10" y="5" width="12" height="3" fill={color} />
+          <rect x="6" y="8" width="20" height="7" fill={color} />
+          <rect x="4" y="15" width="24" height="8" fill={color} />
+          <rect x="6" y="23" width="20" height="4" fill={accent} />
+          {[[10, 10], [16, 8], [22, 12], [13, 17]].map(([x = 0, y = 0], i) => (
+            <rect key={i} x={x} y={y} width="3" height="2" fill={accent} />
+          ))}
+          <rect x="4" y="15" width="2" height="8" fill={outline} />
+          <rect x="26" y="15" width="2" height="8" fill={outline} />
+          <rect x="6" y="25" width="20" height="2" fill={outline} />
+        </>
+      )}
+      {kind === "sausage" && (
+        <>
+          <rect x="15" y="18" width="2" height="14" fill="#b08e62" />
+          <rect x="11" y="1" width="10" height="18" fill={color} />
+          <rect x="11" y="1" width="3" height="18" fill={accent} opacity="0.5" />
+          {[5, 9, 13].map((y) => <rect key={y} x="12" y={y} width="8" height="1" fill={outline} opacity="0.4" />)}
+          <rect x="11" y="1" width="2" height="18" fill={outline} />
+          <rect x="19" y="1" width="2" height="18" fill={outline} />
+        </>
+      )}
+      {kind === "bun" && (
+        <>
+          <rect x="10" y="4" width="12" height="3" fill={color} />
+          <rect x="6" y="7" width="20" height="6" fill={color} />
+          <rect x="4" y="13" width="24" height="7" fill={color} />
+          <rect x="6" y="20" width="20" height="5" fill={accent} />
+          <rect x="13" y="9" width="6" height="4" fill={accent} />
+          <rect x="4" y="13" width="2" height="7" fill={outline} />
+          <rect x="26" y="13" width="2" height="7" fill={outline} />
+          <rect x="6" y="23" width="20" height="2" fill={outline} />
+        </>
+      )}
+      {kind === "seafood" && (
+        <>
+          <rect x="5" y="9" width="22" height="6" fill={color} />
+          <rect x="8" y="6" width="16" height="4" fill={color} />
+          {[[8, 10], [14, 8], [20, 11]].map(([x = 0, y = 0], i) => (
+            <rect key={i} x={x} y={y} width="4" height="3" fill={accent} />
+          ))}
+          <rect x="24" y="4" width="4" height="6" fill={accent} />
+          {bowl}
+        </>
+      )}
+    </svg>
+  );
+}
+
 export function DishIcon({ id, size = 24 }: { id: string; size?: number }) {
   // 32x32 細像素格：像素密度跟人物幀圖同一級，不再是粗格大像素；
   // 呼叫端一律用 16/24/32 尺寸，縮放比例全場一致。
   const common = { width: size, height: size, viewBox: "0 0 32 32", shapeRendering: "crispEdges", "aria-hidden": true } as const;
   const outline = "#2a2733";
+  const countyArt = COUNTY_DISH_ART[id];
+  if (countyArt) return <CountyDishIcon art={countyArt} common={common} outline={outline} />;
   switch (id) {
     case "winter-melon":
     case "bubble-tea": {
@@ -1020,9 +1211,9 @@ export interface FigureProps {
   style?: CSSProperties;
 }
 
-const REDUCED_MOTION = typeof window !== "undefined"
-  && typeof window.matchMedia === "function"
-  && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+// 2027-01-02 使用者：取消裝置「減少動態」例外——新客人登場一律
+// 拉鏡 2.4 秒，遊戲動畫照常，不再讀 prefers-reduced-motion。
+const REDUCED_MOTION = false;
 
 const WALK_FRAMES: FrameName[] = ["walk1", "walk2", "walk3", "walk4"];
 

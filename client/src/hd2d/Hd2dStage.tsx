@@ -33,9 +33,9 @@ import {
 
 export type { QualityMode };
 
-const REDUCED_MOTION = typeof window !== "undefined"
-  && typeof window.matchMedia === "function"
-  && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+// 2027-01-02 使用者：取消裝置「減少動態」例外——新客人登場一律
+// 拉鏡 2.4 秒，遊戲動畫照常，不再讀 prefers-reduced-motion。
+const REDUCED_MOTION = false;
 
 const DISH_COLORS: Record<string, string> = {
   "salted-chicken": "#d9a05a", "winter-melon": "#cfe3b8",
@@ -45,6 +45,72 @@ const DISH_COLORS: Record<string, string> = {
   "pepper-bun": "#c89858", "mango-ice": "#f2c14e",
   "scallion-pancake": "#d8b878", "grilled-corn": "#f0c832",
   "spicy-duck-blood": "#a83a32",
+  "lienchiang-laojiu-noodles": "#c98a4e",
+  "lienchiang-mussels": "#3a4a5c",
+  "lienchiang-jiguang-bun": "#d9a05a",
+  "penghu-cactus-ice": "#d96a8a",
+  "penghu-cuttlefish-balls": "#e8ddc8",
+  "penghu-brown-sugar-cake": "#8c5a34",
+  "kinmen-gongtang": "#e3c98f",
+  "kinmen-kaoliang-sausage": "#a8483e",
+  "kinmen-oyster-noodles": "#b8a888",
+  "taitung-custard-apple-ice": "#a8c686",
+  "taitung-rice-noodles": "#e8e2d4",
+  "taitung-fried-mahi": "#d9a05a",
+  "hualien-bianshi": "#e8ddc8",
+  "hualien-bomb-scallion-pancake": "#e3b45c",
+  "hualien-mochi": "#f4ecdc",
+  "nantou-nantou-noodles": "#d9a05a",
+  "nantou-shaoxing-sausage": "#9c4a3a",
+  "nantou-passionfruit-ice": "#e8a13a",
+  "miaoli-hakka-bantiao": "#f0e6d2",
+  "miaoli-hakka-stirfry": "#a8762c",
+  "miaoli-strawberry-daifuku": "#e58aa5",
+  "yunlin-duck-soup": "#c98a4e",
+  "yunlin-douliu-bawan": "#e8ddc8",
+  "yunlin-peanut-ice": "#e3c98f",
+  "yilan-scallion-pancake-yilan": "#e3b45c",
+  "yilan-ox-tongue-biscuit": "#e8c98a",
+  "yilan-duck-shang": "#8c4a3a",
+  "keelung-dingbian": "#e8e2d4",
+  "keelung-nutrition-sandwich": "#d9a05a",
+  "keelung-bubble-ice": "#e3c98f",
+  "chiayi-county-oyster-omelet-chiayi": "#e3b45c",
+  "chiayi-county-fresh-oysters": "#b8c4c8",
+  "chiayi-county-aiyu": "#e8d88a",
+  "hsinchu-county-leicha": "#7a9a5c",
+  "hsinchu-county-beipu-bantiao": "#f0e6d2",
+  "hsinchu-county-persimmon-cake": "#d97a3a",
+  "changhua-changhua-bawan": "#e8ddc8",
+  "changhua-braised-pork-rice": "#a8762c",
+  "changhua-lukang-biscuit": "#e8c98a",
+  "pingtung-bluefin-sashimi": "#c65a6a",
+  "pingtung-wanluan-pork": "#8c4a34",
+  "pingtung-mung-bean-suan": "#c8d88a",
+  "chiayi-city-turkey-rice": "#e8ddc8",
+  "chiayi-city-fish-head-soup": "#c98a4e",
+  "chiayi-city-douhua": "#f4ecdc",
+  "hsinchu-city-rice-noodle-meatballs": "#e8e2d4",
+  "hsinchu-city-temple-bawan": "#d98a6a",
+  "hsinchu-city-shuirun-biscuit": "#d9b88a",
+  "taoyuan-peach-ice": "#f0b8c8",
+  "taoyuan-mixian": "#e8ddc8",
+  "taoyuan-daxi-tofu": "#8c5a34",
+  "newtaipei-shenkeng-tofu": "#d3a856",
+  "newtaipei-jiufen-taro": "#b89ac8",
+  "newtaipei-tamsui-agei": "#d9a05a",
+  "tainan-beef-soup": "#c65a4e",
+  "tainan-coffin-bread": "#d9a05a",
+  "tainan-shrimp-roll": "#e8a13a",
+  "kaohsiung-duck-rice": "#e8ddc8",
+  "kaohsiung-papaya-milk": "#f0a86a",
+  "kaohsiung-grilled-squid-kaohsiung": "#e8c8b8",
+  "taichung-sausage-rice-fengjia": "#a8553f",
+  "taichung-bubble-tea-fengjia": "#ddb08a",
+  "taichung-sun-cake": "#e8c98a",
+  "taipei-shilin-sausage": "#a8483e",
+  "taipei-big-small-cake": "#e3c98f",
+  "taipei-herbal-ribs": "#8c5a34",
 };
 const BULB_COLORS = ["#ffd98a", "#ffb3c6", "#a8d8b9", "#ffe9a8", "#ffc98a"];
 const SEAT_SPOTS = [{ x: 12, y: 93 }, { x: 26, y: 94 }, { x: 40, y: 93 }];
@@ -750,18 +816,33 @@ function signTex(frame: HdFrame): THREE.Texture {
     : frame.level === 1 ? "cardboard"
     : frame.level === 2 ? "cream"
     : frame.level === 3 ? "lacquer" : "blackgold";
-  return canvasTex(`sign|${variant}|${frame.stallName}|${stars}`, 1024, 256, (g, w, h) => {
+  const woodArt = FRONT_THEME_ART[frame.decorColors["wood-sign"] ?? ""] ?? FRONT_THEME_ART["night-red"]!;
+  const neonArt = FRONT_THEME_ART[frame.decorColors["neon"] ?? ""] ?? FRONT_THEME_ART["night-red"]!;
+  return canvasTex(`sign|${variant}|${frame.stallName}|${stars}|${frame.decorColors["wood-sign"] ?? ""}|${frame.decorColors["neon"] ?? ""}`, 1024, 256, (g, w, h) => {
     if (variant === "neon") {
-      g.fillStyle = "#2a1420"; g.fillRect(0, 0, w, h);
-      g.strokeStyle = "#ff8fab"; g.lineWidth = 7;
-      g.shadowColor = "#ff8fab"; g.shadowBlur = 26;
+      // 木刻+霓虹同時擁有：板面用木刻配色、燈管框用霓虹配色，
+      // 兩個擺設各自換色都看得到（以前霓虹整片蓋掉木刻，木刻選色無感）
+      if (wood && frame.decorColors["wood-sign"]) {
+        for (let y = 0; y < h; y += 36) {
+          g.fillStyle = y % 72 === 0 ? woodArt.chairDark : woodArt.post;
+          g.fillRect(0, y, w, 36);
+        }
+      } else {
+        g.fillStyle = frame.decorColors["neon"] ? neonArt.post : "#2a1420";
+        g.fillRect(0, 0, w, h);
+      }
+      g.strokeStyle = neonArt.flagA; g.lineWidth = 7;
+      g.shadowColor = neonArt.flagA; g.shadowBlur = 26;
       g.strokeRect(20, 20, w - 40, h - 40);
     } else if (variant === "wood") {
       for (let y = 0; y < h; y += 36) {
-        g.fillStyle = y % 72 === 0 ? "#96683c" : "#855a30";
+        g.fillStyle = frame.decorColors["wood-sign"]
+          ? (y % 72 === 0 ? woodArt.chair : woodArt.chairDark)
+          : (y % 72 === 0 ? "#96683c" : "#855a30");
         g.fillRect(0, y, w, 36);
       }
-      g.strokeStyle = "#4a2c14"; g.lineWidth = 12; g.strokeRect(6, 6, w - 12, h - 12);
+      g.strokeStyle = frame.decorColors["wood-sign"] ? woodArt.post : "#4a2c14";
+      g.lineWidth = 12; g.strokeRect(6, 6, w - 12, h - 12);
     } else if (variant === "cardboard") {
       g.fillStyle = "#c9a876"; g.fillRect(0, 0, w, h);
       g.fillStyle = "rgba(160,128,84,.5)";
@@ -810,8 +891,8 @@ function signTex(frame: HdFrame): THREE.Texture {
       fontSize -= 6; setFont(fontSize);
     }
     if (variant === "neon") {
-      g.shadowColor = "#ff8fab"; g.shadowBlur = 30;
-      g.fillStyle = "#ffd7e2";
+      g.shadowColor = neonArt.flagA; g.shadowBlur = 30;
+      g.fillStyle = neonArt.accent;
     } else if (variant === "wood") {
       g.fillStyle = "#f6ecd4";
       g.shadowColor = "rgba(60,35,15,.85)"; g.shadowOffsetY = 4; g.shadowBlur = 0;
@@ -829,7 +910,7 @@ function signTex(frame: HdFrame): THREE.Texture {
     g.fillText(name, w / 2, h / 2 - 26);
     g.shadowBlur = 0; g.shadowOffsetY = 0;
     g.font = "900 52px sans-serif";
-    g.fillStyle = variant === "neon" ? "#ffd98a"
+    g.fillStyle = variant === "neon" ? neonArt.flagA
       : variant === "wood" ? "#ffd98a"
       : variant === "lacquer" || variant === "blackgold" ? "#e3c98f"
       : variant === "cardboard" ? "#7a5c2e" : "#a86a1c";
@@ -849,11 +930,16 @@ const AWNING_PALETTE: Record<number, { a: string; b: string }> = {
   6: { a: "#1d1826", b: "#f0c94e" },
 };
 
-function awningTex(level: number, big: boolean): THREE.Texture {
-  return canvasTex(`awning|${level}|${big ? 1 : 0}`, 512, 256, (g, w, h) => {
+function awningTex(level: number, big: boolean, themeId = ""): THREE.Texture {
+  // 加寬遮雨棚換色：條紋主色直接畫進貼圖（材質 color 乘不動
+  // emissiveMap，只染 color 會被自發光貼圖蓋回去＝選了沒變）
+  const art = themeId ? FRONT_THEME_ART[themeId] : undefined;
+  return canvasTex(`awning|${level}|${big ? 1 : 0}|${themeId}`, 512, 256, (g, w, h) => {
     const stripeW = 64;
     const faded = level === 1 && !big;
-    const pal = AWNING_PALETTE[level] ?? AWNING_PALETTE[2]!;
+    const pal = art
+      ? { a: art.chair, b: "#f6ecd4" }
+      : AWNING_PALETTE[level] ?? AWNING_PALETTE[2]!;
     for (let x = 0, i = 0; x < w; x += stripeW, i++) {
       g.fillStyle = i % 2 === 0 ? pal.a : pal.b;
       g.fillRect(x, 0, stripeW, h);
@@ -861,10 +947,10 @@ function awningTex(level: number, big: boolean): THREE.Texture {
       g.fillRect(x + stripeW - 5, 0, 5, h);
       if (level >= 3) {
         // 金線滾邊 + 淺色條上的菱紋織花
-        g.fillStyle = level === 4 ? "#e3c98f" : "#c9a24e";
+        g.fillStyle = art ? art.accent : level === 4 ? "#e3c98f" : "#c9a24e";
         g.fillRect(x + stripeW - 9, 0, 3, h);
         if (i % 2 === 1) {
-          g.fillStyle = level === 4 ? "rgba(43,33,53,.55)" : "rgba(142,35,32,.4)";
+          g.fillStyle = art ? art.chairDark : level === 4 ? "rgba(43,33,53,.55)" : "rgba(142,35,32,.4)";
           for (let y = 34; y < h; y += 56) {
             g.save(); g.translate(x + stripeW / 2, y); g.rotate(Math.PI / 4);
             g.fillRect(-9, -9, 18, 18); g.restore();
@@ -874,7 +960,7 @@ function awningTex(level: number, big: boolean): THREE.Texture {
     }
     if (level >= 3) {
       // 棚緣金色收邊帶
-      g.fillStyle = level === 4 ? "#e3c98f" : "#c9a24e";
+      g.fillStyle = art ? art.accent : level === 4 ? "#e3c98f" : "#c9a24e";
       g.fillRect(0, h - 14, w, 6);
     }
     const grad = g.createLinearGradient(0, 0, 0, h);
@@ -896,10 +982,13 @@ function awningTex(level: number, big: boolean): THREE.Texture {
   });
 }
 
-function valanceTex(level: number): THREE.Texture {
-  return canvasTex(`valance|${level}`, 512, 96, (g, w, h) => {
+function valanceTex(level: number, themeId = ""): THREE.Texture {
+  const art = themeId ? FRONT_THEME_ART[themeId] : undefined;
+  return canvasTex(`valance|${level}|${themeId}`, 512, 96, (g, w, h) => {
     const stripeW = 64;
-    const pal = AWNING_PALETTE[level] ?? AWNING_PALETTE[2]!;
+    const pal = art
+      ? { a: art.chair, b: "#f6ecd4" }
+      : AWNING_PALETTE[level] ?? AWNING_PALETTE[2]!;
     for (let x = 0, i = 0; x < w; x += stripeW, i++) {
       g.fillStyle = i % 2 === 0 ? pal.a : pal.b;
       g.fillRect(x, 0, stripeW, h - 26);
@@ -908,7 +997,7 @@ function valanceTex(level: number): THREE.Texture {
       g.fill();
       if (level >= 3) {
         // 波浪簾金邊描弧
-        g.strokeStyle = level === 4 ? "#e3c98f" : "#c9a24e";
+        g.strokeStyle = art ? art.accent : level === 4 ? "#e3c98f" : "#c9a24e";
         g.lineWidth = 4;
         g.beginPath();
         g.arc(x + stripeW / 2, h - 26, stripeW / 2 - 3, 0.08, Math.PI - 0.08);
@@ -1158,22 +1247,24 @@ function groundTex(frame: HdFrame): THREE.Texture {
   });
 }
 
-function photoWallTex(): THREE.Texture {
-  return canvasTex("photo-wall", 384, 512, (g, w, h) => {
-    g.fillStyle = "#f6e3ec"; g.fillRect(0, 0, w, h);
-    g.strokeStyle = "#c98a94"; g.lineWidth = 14; g.strokeRect(10, 10, w - 20, h - 20);
+function photoWallTex(themeId = ""): THREE.Texture {
+  // 打卡牆換色：牆面/字/愛心整組畫進貼圖（正面以前完全沒染色）
+  const art = themeId ? FRONT_THEME_ART[themeId] : undefined;
+  return canvasTex(`photo-wall|${themeId}`, 384, 512, (g, w, h) => {
+    g.fillStyle = art ? art.accent : "#f6e3ec"; g.fillRect(0, 0, w, h);
+    g.strokeStyle = art ? art.chair : "#c98a94"; g.lineWidth = 14; g.strokeRect(10, 10, w - 20, h - 20);
     g.textAlign = "center";
-    g.fillStyle = "#a85a52";
+    g.fillStyle = art ? art.chairDark : "#a85a52";
     g.font = "900 64px \"PingFang TC\",\"Microsoft JhengHei\",sans-serif";
     g.fillText("夜市", w / 2, 116);
     g.fillText("打卡牆", w / 2, 196);
     g.font = "64px sans-serif";
-    g.fillStyle = "#d98a9c";
+    g.fillStyle = art ? art.chair : "#d98a9c";
     g.fillText("♥ ♥ ♥", w / 2, 292);
-    g.fillStyle = "#8fb8a4";
+    g.fillStyle = art ? art.flagB : "#8fb8a4";
     g.font = "900 40px sans-serif";
     g.fillText("★ ★ ★ ★ ★", w / 2, 372);
-    g.fillStyle = "#7a6a72";
+    g.fillStyle = art ? art.post : "#7a6a72";
     g.font = "700 30px sans-serif";
     g.fillText("拍照留念", w / 2, 448);
   });
@@ -1400,7 +1491,7 @@ function buildStall(frame: HdFrame): StallRefs {
   };
 
   // 紅燈籠（Lv2 起的招牌裝潢）：吊繩 + 燈體 + 金蓋 + 穗子
-  const addLantern = (x: number, y: number, z: number, r: number, cordTop?: number) => {
+  const addLantern = (x: number, y: number, z: number, r: number, cordTop?: number, bodyColor?: string) => {
     if (cordTop !== undefined && cordTop > y + r) {
       const cordLen = cordTop - (y + r * 0.84);
       const cord = new THREE.Mesh(
@@ -1408,7 +1499,12 @@ function buildStall(frame: HdFrame): StallRefs {
       cord.position.set(x, y + r * 0.84 + cordLen / 2, z);
       group.add(cord);
     }
-    const body = new THREE.Mesh(unitSphereGeo, lanternBodyMat);
+    const body = new THREE.Mesh(unitSphereGeo, bodyColor
+      ? new THREE.MeshStandardMaterial({
+          color: bodyColor, roughness: 0.6,
+          emissive: bodyColor, emissiveIntensity: 0.45,
+        })
+      : lanternBodyMat);
     body.scale.set(r, r * 0.84, r);
     body.position.set(x, y, z);
     const capMat = std("#c9a24e", 0.45, 0.35);
@@ -1421,7 +1517,7 @@ function buildStall(frame: HdFrame): StallRefs {
     const tassel = new THREE.Mesh(lanternTasselGeo, std("#e3c98f", 0.8));
     tassel.rotation.x = Math.PI;
     tassel.position.set(x, y - r * 0.86 - 0.13, z);
-    const glow = glowSprite("#ff7a4e", r * 3.4, 0.42);
+    const glow = glowSprite(bodyColor ?? "#ff7a4e", r * 3.4, 0.42);
     glow.position.set(x, y, z);
     group.add(body, capTop, capBot, tassel, glow);
     bulbs.push({ mesh: body, glow, phase: bulbs.length * 0.83 });
@@ -1644,10 +1740,10 @@ function buildStall(frame: HdFrame): StallRefs {
     const fw = signW + 0.22, fh = signH0 + 0.22;
     const cy = signY0;
     group.add(
-      box(fw, 0.045, 0.045, neonMat, cx, cy + fh / 2, -1.97),
-      box(fw, 0.045, 0.045, neonMat, cx, cy - fh / 2, -1.97),
-      box(0.045, fh, 0.045, neonMat, cx - fw / 2, cy, -1.97),
-      box(0.045, fh, 0.045, neonMat, cx + fw / 2, cy, -1.97),
+      box(fw, 0.07, 0.07, neonMat, cx, cy + fh / 2, -1.97),
+      box(fw, 0.07, 0.07, neonMat, cx, cy - fh / 2, -1.97),
+      box(0.07, fh, 0.07, neonMat, cx - fw / 2, cy, -1.97),
+      box(0.07, fh, 0.07, neonMat, cx + fw / 2, cy, -1.97),
     );
   }
 
@@ -1679,10 +1775,11 @@ function buildStall(frame: HdFrame): StallRefs {
     const big = new THREE.Mesh(
       new THREE.PlaneGeometry(W + 3.0, 2.3),
       new THREE.MeshStandardMaterial({
-        map: awningTex(frame.level, true), roughness: 0.88, side: THREE.DoubleSide,
-        emissive: 0xffffff, emissiveMap: awningTex(frame.level, true),
+        map: awningTex(frame.level, true, frame.decorColors["big-awning"] ?? ""),
+        roughness: 0.88, side: THREE.DoubleSide,
+        emissive: 0xffffff,
+        emissiveMap: awningTex(frame.level, true, frame.decorColors["big-awning"] ?? ""),
         emissiveIntensity: 0.42,
-        color: artOf("big-awning").chair,
       }),
     );
     big.rotation.x = -0.94;
@@ -1691,8 +1788,10 @@ function buildStall(frame: HdFrame): StallRefs {
     const bigValance = new THREE.Mesh(
       new THREE.PlaneGeometry(W + 3.0, 0.4),
       new THREE.MeshStandardMaterial({
-        map: valanceTex(frame.level), transparent: true, alphaTest: 0.45,
-        emissive: 0xffffff, emissiveMap: valanceTex(frame.level),
+        map: valanceTex(frame.level, frame.decorColors["big-awning"] ?? ""),
+        transparent: true, alphaTest: 0.45,
+        emissive: 0xffffff,
+        emissiveMap: valanceTex(frame.level, frame.decorColors["big-awning"] ?? ""),
         emissiveIntensity: 0.36,
         side: THREE.DoubleSide, roughness: 0.88,
       }),
@@ -1826,7 +1925,7 @@ function buildStall(frame: HdFrame): StallRefs {
         const p = pts[Math.round(i / 9 * 24)]!;
         addBulb(p.x, p.y - 0.07, p.z,
           [artOf("string-lights").accent, artOf("string-lights").flagA, artOf("string-lights").flagB][i % 3]!,
-          0.042, 0.62);
+          0.058, 0.85);
       }
     }
   }
@@ -1944,6 +2043,11 @@ function buildStall(frame: HdFrame): StallRefs {
         new THREE.CylinderGeometry(0.46, 0.46, 0.06, 18), std("#e8e2d4", 0.6),
       );
       table.position.set(sx, 0.56, sz);
+      const rim = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.48, 0.48, 0.035, 18),
+        std(artOf("seats").chair, 0.65));
+      rim.position.set(sx, 0.515, sz);
+      group.add(rim);
       const leg = new THREE.Mesh(
         new THREE.CylinderGeometry(0.045, 0.045, 0.54, 8), std("#8a8f9a", 0.4, 0.7),
       );
@@ -2006,9 +2110,9 @@ function buildStall(frame: HdFrame): StallRefs {
       post.position.set(x, 1.7, z);
       group.add(post);
       group.add(box(0.9, 0.09, 0.12, std(theme.post, 0.75), x, 2.92, z));
-      addLantern(x - 0.34, 2.52, z, 0.21, 2.9);
-      addLantern(x + 0.34, 2.52, z, 0.21, 2.9);
-      addLantern(x, 1.95, z, 0.17);
+      addLantern(x - 0.34, 2.52, z, 0.21, 2.9, theme.chair);
+      addLantern(x + 0.34, 2.52, z, 0.21, 2.9, theme.chair);
+      addLantern(x, 1.95, z, 0.17, undefined, theme.flagA);
     };
 
     // 前景桌（Lv1 兩桌、Lv3 四桌）：座標與模擬座位共用 FRONT_TABLES，
@@ -2034,7 +2138,7 @@ function buildStall(frame: HdFrame): StallRefs {
       for (const sx of [-3.6, 2.9]) {
         group.add(box(0.42, 3.5, 0.42, std("#241c30", 0.8), sx, 1.75, 3.6));
         group.add(box(0.56, 0.3, 0.56, std(theme.accent, 0.45, 0.35), sx, 3.55, 3.6));
-        addLantern(sx, 3.05, 3.6, 0.24);
+        addLantern(sx, 3.05, 3.6, 0.24, undefined, theme.chair);
       }
       group.add(box(6.9, 0.34, 0.4, std("#241c30", 0.8), -0.35, 3.82, 3.6));
       for (let i = 0; i < 9; i++) {
@@ -2076,7 +2180,9 @@ function buildStall(frame: HdFrame): StallRefs {
       const wall = new THREE.Group();
       wall.add(box(1.5, 2.0, 0.07, [
         std("#8c5a6e", 0.8), std("#8c5a6e", 0.8), std("#8c5a6e", 0.8), std("#8c5a6e", 0.8),
-        new THREE.MeshBasicMaterial({ map: photoWallTex() }),
+        new THREE.MeshBasicMaterial({
+        map: photoWallTex(frame.decorColors["photo-wall"] ?? ""),
+      }),
         std("#8c5a6e", 0.8),
       ], 0, 1.15, 0));
       wall.add(box(0.08, 0.5, 0.08, std("#6e5a40", 0.85), -0.58, 0.25, -0.16));
@@ -2125,12 +2231,14 @@ function buildStall(frame: HdFrame): StallRefs {
     const wall = new THREE.Group();
     const board = box(1.45, 1.95, 0.07, [
       std(artOf("photo-wall").chair, 0.8), std(artOf("photo-wall").chair, 0.8), std(artOf("photo-wall").chair, 0.8), std(artOf("photo-wall").chair, 0.8),
-      new THREE.MeshBasicMaterial({ map: photoWallTex() }),
+      new THREE.MeshBasicMaterial({
+        map: photoWallTex(frame.decorColors["photo-wall"] ?? ""),
+      }),
       std(artOf("photo-wall").chairDark, 0.8),
     ], 0, 1.12, 0);
     wall.add(board);
-    wall.add(box(0.08, 0.5, 0.08, std("#6e5a40", 0.85), -0.55, 0.25, -0.16));
-    wall.add(box(0.08, 0.5, 0.08, std("#6e5a40", 0.85), 0.55, 0.25, -0.16));
+    wall.add(box(0.08, 0.5, 0.08, std(artOf("photo-wall").post, 0.85), -0.55, 0.25, -0.16));
+    wall.add(box(0.08, 0.5, 0.08, std(artOf("photo-wall").post, 0.85), 0.55, 0.25, -0.16));
     wall.position.set(-8.55, 0, -0.85);
     wall.rotation.y = 0.34;
     group.add(wall);
@@ -2140,15 +2248,15 @@ function buildStall(frame: HdFrame): StallRefs {
   // 佈置：廟口燈籠柱（攤位兩側高柱，整條街都看得到）
   if (has("lantern-towers")) {
     for (const x of [left - 0.85, right + 0.85]) {
-      group.add(box(0.5, 0.6, 0.5, std("#5a4632", 0.9), x, 0.3, -0.7));
+      group.add(box(0.5, 0.6, 0.5, std(artOf("lantern-towers").post, 0.9), x, 0.3, -0.7));
       const post = new THREE.Mesh(
         new THREE.CylinderGeometry(0.09, 0.12, 3.6, 10), std(artOf("lantern-towers").post, 0.8));
       post.position.set(x, 2.3, -0.7);
       group.add(post);
       group.add(box(1.5, 0.12, 0.16, std(artOf("lantern-towers").chairDark, 0.8), x, 4.05, -0.7));
-      addLantern(x - 0.55, 3.55, -0.7, 0.3, 4.0);
-      addLantern(x + 0.55, 3.55, -0.7, 0.3, 4.0);
-      addLantern(x, 2.75, -0.7, 0.24);
+      addLantern(x - 0.55, 3.55, -0.7, 0.3, 4.0, artOf("lantern-towers").chair);
+      addLantern(x + 0.55, 3.55, -0.7, 0.3, 4.0, artOf("lantern-towers").chair);
+      addLantern(x, 2.75, -0.7, 0.24, undefined, artOf("lantern-towers").flagA);
       addBulb(x, 4.3, -0.7, artOf("lantern-towers").accent, 0.06, 0.9);
     }
   }
@@ -2156,13 +2264,13 @@ function buildStall(frame: HdFrame): StallRefs {
   // 佈置：霸主金招牌（招牌上方金匾 + 金燈）
   if (has("golden-sign")) {
     const plaque = box(3.0, 0.58, 0.14, [
-      std("#a8842e", 0.4, 0.6), std("#a8842e", 0.4, 0.6),
-      std("#a8842e", 0.4, 0.6), std("#a8842e", 0.4, 0.6),
+      std(artOf("golden-sign").chairDark, 0.4, 0.6), std(artOf("golden-sign").chairDark, 0.4, 0.6),
+      std(artOf("golden-sign").chairDark, 0.4, 0.6), std(artOf("golden-sign").chairDark, 0.4, 0.6),
       new THREE.MeshStandardMaterial({
         color: artOf("golden-sign").accent, roughness: 0.3, metalness: 0.65,
-        emissive: "#7a5c14", emissiveIntensity: 0.55,
+        emissive: artOf("golden-sign").chair, emissiveIntensity: 0.55,
       }),
-      std("#a8842e", 0.4, 0.6),
+      std(artOf("golden-sign").chairDark, 0.4, 0.6),
     ], cx, H + 0.42, -1.9);
     group.add(plaque);
     for (let i = 0; i < 7; i++) {
@@ -2173,15 +2281,15 @@ function buildStall(frame: HdFrame): StallRefs {
   // 收藏：廟口戲台（攤位左後方，布袋戲台 + 彩樓屋頂）
   if (has("stage")) {
     const sx = left - 2.1, sz = -2.7;
-    group.add(box(2.9, 0.35, 1.5, std("#5a4632", 0.9), sx, 0.55, sz));
-    group.add(box(2.7, 1.5, 0.12, std("#7a3a34", 0.85), sx, 1.5, sz - 0.65));
-    group.add(box(1.9, 0.95, 0.06, std("#f6ecd4", 0.85), sx, 1.55, sz - 0.57));
+    group.add(box(2.9, 0.35, 1.5, std(artOf("stage").post, 0.9), sx, 0.55, sz));
+    group.add(box(2.7, 1.5, 0.12, std(artOf("stage").chairDark, 0.85), sx, 1.5, sz - 0.65));
+    group.add(box(1.9, 0.95, 0.06, std(artOf("stage").accent, 0.85), sx, 1.55, sz - 0.57));
     for (const dx of [-1.3, 1.3]) {
       const pillar = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.07, 0.09, 2.3, 8), std("#8a2f2a", 0.8));
+        new THREE.CylinderGeometry(0.07, 0.09, 2.3, 8), std(artOf("stage").post, 0.8));
       pillar.position.set(sx + dx, 1.85, sz + 0.6);
       group.add(pillar);
-      addLantern(sx + dx, 2.45, sz + 0.6, 0.2, 2.95);
+      addLantern(sx + dx, 2.45, sz + 0.6, 0.2, 2.95, artOf("stage").chair);
     }
     const roof = new THREE.Mesh(
       new THREE.ConeGeometry(2.35, 0.85, 4), std(artOf("stage").chair, 0.85));
@@ -2198,14 +2306,14 @@ function buildStall(frame: HdFrame): StallRefs {
   if (has("ferris")) {
     const fx = right + 3.1, fy = 3.1, fz = -3.6, fr = 2.25;
     const rim = new THREE.Mesh(
-      new THREE.TorusGeometry(fr, 0.045, 8, 48), std("#8fb8d9", 0.45, 0.4));
+      new THREE.TorusGeometry(fr, 0.045, 8, 48), std(artOf("ferris").flagB, 0.45, 0.4));
     rim.position.set(fx, fy, fz);
     group.add(rim);
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2;
       const gx = fx + Math.cos(a) * fr, gy = fy + Math.sin(a) * fr;
       const spoke = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.025, 0.025, fr, 5), std("#5a7a96", 0.6, 0.3));
+        new THREE.CylinderGeometry(0.025, 0.025, fr, 5), std(artOf("ferris").post, 0.6, 0.3));
       spoke.position.set(fx + Math.cos(a) * fr / 2, fy + Math.sin(a) * fr / 2, fz);
       spoke.rotation.z = a - Math.PI / 2;
       group.add(spoke);
@@ -2215,7 +2323,7 @@ function buildStall(frame: HdFrame): StallRefs {
     }
     for (const dx of [-1.15, 1.15]) {
       const leg = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.07, 0.09, 3.4, 8), std("#4a5468", 0.7, 0.3));
+        new THREE.CylinderGeometry(0.07, 0.09, 3.4, 8), std(artOf("ferris").chairDark, 0.7, 0.3));
       leg.position.set(fx + dx / 2, 1.55, fz);
       leg.rotation.z = dx < 0 ? -0.35 : 0.35;
       group.add(leg);
@@ -2235,6 +2343,45 @@ function buildStall(frame: HdFrame): StallRefs {
         const sag = Math.sin(t * Math.PI) * 0.55;
         addBulb(x, yTop - sag, z, colors[(i + row) % 4]!, 0.05, 0.8);
       }
+    }
+  }
+
+  // 收藏：分店加盟（右側小分攤，配色染棚/招牌/櫃檯）
+  if (has("branch")) {
+    const bx = right + 2.3, bz = -1.1;
+    const art = artOf("branch");
+    group.add(box(2.2, 1.05, 0.9, std(art.chairDark, 0.85), bx, 0.55, bz));
+    group.add(box(2.3, 0.14, 1.0, std(art.accent, 0.6), bx, 1.14, bz));
+    for (const dx of [-1.0, 1.0]) {
+      const pole = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.045, 0.045, 2.2, 8), std(art.post, 0.8));
+      pole.position.set(bx + dx, 1.1, bz + 0.42);
+      group.add(pole);
+    }
+    const roof = box(2.7, 0.1, 1.5, std(art.chair, 0.85), bx, 2.28, bz + 0.1);
+    roof.rotation.x = -0.22;
+    group.add(roof);
+    group.add(box(1.9, 0.42, 0.08, std(art.flagA, 0.7), bx, 1.88, bz + 0.48));
+    addBulb(bx - 0.8, 1.62, bz + 0.55, art.accent, 0.05, 0.8);
+    addBulb(bx, 1.62, bz + 0.55, art.flagB, 0.05, 0.8);
+    addBulb(bx + 0.8, 1.62, bz + 0.55, art.accent, 0.05, 0.8);
+    addLantern(bx - 1.15, 1.95, bz + 0.45, 0.17, 2.2, art.chair);
+    addLantern(bx + 1.15, 1.95, bz + 0.45, 0.17, 2.2, art.chair);
+  }
+
+  // 收藏：夜市廣場冠名（頭頂冠名拱門橫幅，配色染橫幅/柱/燈）
+  if (has("plaza")) {
+    const art = artOf("plaza");
+    for (const px of [-6.1, 5.1]) {
+      group.add(box(0.5, 4.9, 0.5, std(art.post, 0.85), px, 2.45, 0.9));
+      group.add(box(0.72, 0.34, 0.72, std(art.chairDark, 0.8), px, 5.0, 0.9));
+      addLantern(px, 4.35, 1.25, 0.22, 4.85, art.chair);
+    }
+    group.add(box(11.9, 0.85, 0.24, std(art.chair, 0.8), -0.5, 5.35, 0.9));
+    group.add(box(11.9, 0.16, 0.28, std(art.accent, 0.6), -0.5, 4.86, 0.9));
+    for (let i = 0; i < 11; i++) {
+      addBulb(-5.6 + i * 1.02, 5.35, 1.08,
+        i % 2 ? art.accent : art.flagB, 0.055, 0.85);
     }
   }
 
@@ -3051,7 +3198,7 @@ export function Hd2dStage(props: {
       camera.fov = rig.fov;
       camera.aspect = aspect;
       const sway = REDUCED_MOTION ? 0 : 1;
-      // 新客人登場：鏡頭拉近特寫（不打斷操作，2.4 秒後平滑回全景）
+      // 紫卡以上客人登場：鏡頭拉近特寫（不打斷操作，2.4 秒後平滑回全景）
       let focusTarget = 0;
       let focusX = 0;
       let focusZ = 0;
@@ -3062,19 +3209,32 @@ export function Hd2dStage(props: {
         focusGuestId = -1;
         focusUntil = 0;
       }
+      // 紫卡以上（含神秘客）每次出場拉鏡 2.4 秒，已收藏也拉；
+      // 藍白綠卡不拉。客人進畫面（simX 2–98）才入列計時，
+      // 還在場外不先排隊浪費特寫時間。
+      const inView = (c: { simX: number }) => c.simX >= 2 && c.simX <= 98;
       for (const c of frame.customers) {
-        if (c.isNewGuest && !focusSeen.has(c.id)) {
+        if (c.focusGuest && inView(c) && !focusSeen.has(c.id)) {
           focusSeen.add(c.id);
-          if (!REDUCED_MOTION) focusQueue.push(c.id);
+          focusQueue.push(c.id);
         }
       }
-      // 同時多位新客人依序特寫，不互相覆蓋
-      if (elapsed >= focusUntil && focusQueue.length > 0) {
+      // 同時多位依序特寫；佇列過期檢查：已離場/走出畫面就跳過，
+      // 不追拍離場客人，下一位直接接上
+      while (elapsed >= focusUntil && focusQueue.length > 0) {
         const nextId = focusQueue.shift()!;
-        if (frame.customers.some((c) => c.id === nextId)) {
+        const next = frame.customers.find((c) => c.id === nextId);
+        if (next && next.focusGuest && inView(next)) {
           focusGuestId = nextId;
           focusUntil = elapsed + 2.4;
+          break;
         }
+      }
+      // 特寫中客人離場：立刻結束拉鏡回全景
+      if (focusGuestId >= 0 && elapsed < focusUntil
+        && !frame.customers.some((c) => c.id === focusGuestId && inView(c))) {
+        focusUntil = elapsed;
+        focusGuestId = -1;
       }
       for (const c of frame.customers) {
         if (c.id === focusGuestId) {
@@ -3541,7 +3701,7 @@ export function Hd2dStage(props: {
     const repaintHook = () => {
       window.clearTimeout(repaintTimer);
       repaintTimer = window.setTimeout(() => {
-        if (!disposed && !contextLost) {
+        if (!disposed && !contextLost && !pausedRef.current) {
           loop(performance.now(), loopGen, false, true);
         }
       }, 60);
@@ -3576,13 +3736,35 @@ export function Hd2dStage(props: {
           camera.lookAt(STALL_CX, 1.55, -1.2);
           camera.updateProjectionMatrix();
           camera.updateMatrixWorld();
+          // 只渲染 4:3 區域（viewport+scissor）：相機 aspect 4/3 對
+          // 全螢幕畫布渲染會把投影拉伸，預覽圖看起來被拉長。
+          let pw = Math.min(480, viewW);
+          let ph = (pw * 3) / 4;
+          if (ph > viewH) { ph = viewH; pw = (ph * 4) / 3; }
+          renderer.setViewport(0, 0, pw, ph);
+          renderer.setScissor(0, 0, pw, ph);
+          renderer.setScissorTest(true);
           renderer.render(scene, camera);
-          const url = renderer.domElement.toDataURL("image/jpeg", 0.85);
+          renderer.setScissorTest(false);
+          renderer.setViewport(0, 0, viewW, viewH);
+          // 預覽只顯示約 430px 寬：輸出 480×360 小圖，避免全解析度
+          // dataURL 解碼/記憶體壓力（成長面板 lag 主因之一）
+          const src = renderer.domElement;
+          const pr = renderer.getPixelRatio();
+          const c2 = document.createElement("canvas");
+          c2.width = 480;
+          c2.height = 360;
+          c2.getContext("2d")?.drawImage(
+            src, 0, src.height - ph * pr, pw * pr, ph * pr, 0, 0, 480, 360,
+          );
+          const url = c2.toDataURL("image/jpeg", 0.72);
           for (const obj of hidden) obj.visible = true;
           syncStall(frame);
           camera.aspect = aspect;
           camera.updateProjectionMatrix();
-          loop(performance.now(), loopGen, false, true);
+          // 面板開啟（paused）時主畫面被面板蓋住，不必再強制重畫一幀；
+          // 關閉面板迴圈恢復自然重畫。
+          if (!pausedRef.current) loop(performance.now(), loopGen, false, true);
           return url;
         } catch {
           return null;
@@ -3602,7 +3784,7 @@ export function Hd2dStage(props: {
     const heartbeat = window.setInterval(() => {
       // 看門狗：rAF 被節流/visibility 事件遺失時迴圈會默默停住，
       // 畫布凍結在舊幀（客人進場也看不到）。停滯逾 1.5 秒就重啟。
-      if (!disposed && !contextLost && !document.hidden
+      if (!disposed && !contextLost && !document.hidden && !pausedRef.current
         && performance.now() - lastFrameWall > 1500) {
         startLoop();
         loop(performance.now(), loopGen, true, true);

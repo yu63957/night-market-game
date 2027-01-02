@@ -661,8 +661,8 @@ function PhotoWallGroup() {
 }
 
 /** 佈置面板的示意圖：跟場景裡實際出現的樣子同一套圖 */
-export function DecorArt({ id }: { id: string }) {
-  const bg = <rect x="0" y="0" width="120" height="84" fill="#33304a" />;
+export function DecorArt({ id, tint }: { id: string; tint?: string }) {
+  const bg = <rect x="0" y="0" width="120" height="84" fill={tint ?? "#33304a"} />;
   const ground = <rect x="0" y="66" width="120" height="18" fill="#454058" />;
   return (
     <svg viewBox="0 0 120 84" className="h-full w-full" role="img" aria-hidden="true">
@@ -2442,6 +2442,14 @@ export function Scene(props: SceneProps) {
         bobScale: SKIRT_BASES.has(base) ? 1.7 : 1,
         isNewGuest: c.isNewGuest && serving && popAge < 8
           && !["eatWalk", "leave", "walkout", "sitting"].includes(c.state),
+        // 紫卡以上（含神秘客暗金）每次出場都拉鏡，已收藏也拉；
+        // 藍/白/綠卡不拉（首次也不拉，2027-01-02 使用者定版）
+        focusGuest: serving && c.kind === "buyer"
+          && !["eatWalk", "leave", "walkout", "sitting"].includes(c.state)
+          && (c.mystery || (() => {
+            const card = GUEST_CARDS.find((g) => g.id === c.lookId);
+            return !!card && RARITY_META[card.rarity].rank >= RARITY_META.purple.rank;
+          })()),
         mystery: c.mystery, shoutBuyer: c.shoutBuyer,
         pop, sitting: c.state === "sitting",
       };

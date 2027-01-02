@@ -121,6 +121,8 @@ export interface HdCustomer {
   dishId: string;
   bobScale: number;
   isNewGuest: boolean;
+  /** 紫卡以上（含神秘客）：每次出場鏡頭拉近特寫；藍白綠卡不拉 */
+  focusGuest: boolean;
   mystery: boolean;
   shoutBuyer: boolean;
   /** 登場彈跳縮放（1 = 正常） */

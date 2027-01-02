@@ -41,3 +41,21 @@
 **Used by**: client/src/assets/cast (510) + staff (408), replacing previous art in place, same filenames; also synced to 角色調教工作室 (`jiao-se-diao-jiao-gong-zuo-shi`) cast/staff assets
 **Source**: `~/workspace/goals/app/files/fixed-v2/` (918 webp + k10-template.md), parent-produced: k10 standard template (canvas 225×288 cast / 360×288 staff, baseline 283, height 270, head top 13), 18 characters' walk frames redrawn (72 frames), rest retained.
 **Test**: filename set exactly matches cast+staff (918, no missing/extra); dimensions cast 225×288 ×510, staff 360×288 ×408; copied to this space and tuning studio, 72 files changed in each, byte-identical verification 918/918 in both. No gameplay/save changes. Tuning studio assets synced on disk; that space publishes on its own next build.
+
+### Taiwan county challenge + speed unlocks (2027-01-02)
+**Used by**: server COUNTIES table, client CountyMapPanel, `client/src/assets/taiwan-map.webp`
+**Source**: user-aligned spec (22 counties ordered strictly by night-market scale/crowd small→large, 5 difficulty tiers, S grade unlocks next, switch = restart keeping staff/collection, all-S = 台灣夜市王）. County representative market coordinates resolved with map.geocode 2027-01-02 (22 queries, e.g. 東大門夜市 23.97419,121.61171; 士林夜市 25.08766,121.52563; 逢甲夜市 24.17606,120.64559).
+**Map image**: Meta static map via `/opt/muse/assets/artifacts/scripts/map_urls.mjs static` center [24.3,120.55] zoom 8, 900×980 scale 2 dark zh-TW; fetched at build time, stored as webp 900×980 q82 in client assets (attribution baked in image, not cropped). Pins projected with Web Mercator from geocoded coordinates.
+**Design numbers**: grade thresholds per tier (level/county revenue/reputation 0–100), county crowd/rent/price-tolerance multipliers by tier — initial balance, reported to user.
+
+### Pixel night-market map (2027-01-02)
+**Used by**: CountyMapPanel background `client/src/assets/taiwan-map-pixel.webp`
+**Source**: generated illustration (media.image_gen, coarse-grain retro pixel Taiwan island at night, lantern lights, no text), cropped/resized 720×988. Replaces Meta static map per user feedback 「地圖太脫戲」; node positions hand-calibrated to the illustration. S-grade badge date stored in countyStats.sAt.
+
+### County S badges (2027-01-02)
+**Used by**: map nodes/detail/list `client/src/assets/badges/badge-01..22-*.webp`
+**Source**: parent-produced 22 pixel badges in `~/workspace/goals/app/files/badges/` (1024×1024 RGBA, README county mapping), resized 192×192 q85 (232KB total). Shown only at S grade; obtained date in countyStats.sAt.
+
+### County local menus (2027-01-02)
+**Used by**: server COUNTY_MENU (66 dishes), client DishIcon county art, MenuPanel/prep labels
+**Spec**: user request — each of 22 counties has 3 representative local snacks (e.g. 基隆鼎邊銼/營養三明治/泡泡冰， 台南牛肉湯/棺材板/蝦捲， 嘉義市火雞肉飯， 新竹市米粉貢丸， 彰化肉圓， 宜蘭三星蔥油餅， 屏東黑鮪魚， 花蓮扁食， 澎湖仙人掌冰， 金門貢糖/高粱香腸， 連江老酒麵線， 台東釋迦冰， 桃園水蜜桃冰， 新北深坑臭豆腐， 台北士林大香腸/大餅包小餅， 台中逢甲大腸包小腸/珍奶， 高雄鴨肉飯/木瓜牛奶， 南投意麵， 苗栗客家粄條， 雲林鴨肉羹， 嘉義縣東石蚵仔煎， 新竹縣客家擂茶）. Entering a county auto-unlocks its 3 dishes, sellable only there; switching swaps the local menu. Price scales with county tier (×0.92 tier1 → ×1.4 tier5 by dish kind), cost ≈42% of price, popularity weight 1.35–1.95 by tier. Icons: shared 32×32 pixel shapes per kind (noodle/soup/bowl/fried/drink/ice/sweet/sausage/bun/seafood) with per-dish colors.

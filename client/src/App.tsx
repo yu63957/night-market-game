@@ -3,9 +3,7 @@ import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { OneScreen } from "@hatch/space-sdk/client";
 import {
-  Armchair, BookOpen, Bug, CalendarCheck, Camera, Check, ChefHat, ChevronDown, ChevronUp, CircleUserRound, CodeXml, Coins, Copy, Dices, Download, Droplets, FastForward, Flame, Footprints, Gauge, Ghost, Hand, HandPlatter, Heart, History, House, LifeBuoy,
-  KeyRound, Layers, Lock, LogOut, Medal, Megaphone, MessageCircle, Minus, Moon, Package, Palette, PersonStanding, Play, Plus, RotateCcw, Settings, Share2, ShieldCheck, ShoppingBag, Sparkles, Star, Store, Tag, Timer, Trash2, TrendingDown, TrendingUp, Trophy,
-  Users, UtensilsCrossed, Volume2, VolumeX, Waves, X, Zap
+  Armchair, BookOpen, Bug, CalendarCheck, Camera, Check, ChefHat, ChevronDown, ChevronUp, CircleUserRound, CodeXml, Coins, Copy, Dices, Download, Droplets, FastForward, Flame, Footprints, Gauge, Ghost, Hand, HandPlatter, Heart, History, House, LifeBuoy, Crown, KeyRound, Layers, Lock, LogOut, Map as MapIcon, MapPin, Medal, Megaphone, MessageCircle, Minus, Moon, Package, Palette, PersonStanding, Play, Plus, RotateCcw, Settings, Share2, ShieldCheck, ShoppingBag, Sparkles, Star, Store, Tag, Timer, Trash2, TrendingDown, TrendingUp, Trophy, Users, UtensilsCrossed, Volume2, VolumeX, Waves, X, Zap
 } from "lucide-react";
 import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import type { Actions } from "../../server/src/actions";
@@ -25,6 +23,29 @@ import flipLuckyImg from "./assets/flip/flip-lucky.webp";
 import flipRegularImg from "./assets/flip/flip-regular.webp";
 import flipSignatureImg from "./assets/flip/flip-signature.webp";
 import flipBondImg from "./assets/flip/flip-bond.webp";
+import taiwanMapImg from "./assets/taiwan-map-pixel.webp";
+import badge01Img from "./assets/badges/badge-01-lienchiang.webp";
+import badge02Img from "./assets/badges/badge-02-penghu.webp";
+import badge03Img from "./assets/badges/badge-03-kinmen.webp";
+import badge04Img from "./assets/badges/badge-04-taitung.webp";
+import badge05Img from "./assets/badges/badge-05-hualien.webp";
+import badge06Img from "./assets/badges/badge-06-nantou.webp";
+import badge07Img from "./assets/badges/badge-07-miaoli.webp";
+import badge08Img from "./assets/badges/badge-08-yunlin.webp";
+import badge09Img from "./assets/badges/badge-09-yilan.webp";
+import badge10Img from "./assets/badges/badge-10-keelung.webp";
+import badge11Img from "./assets/badges/badge-11-chiayi-county.webp";
+import badge12Img from "./assets/badges/badge-12-hsinchu-county.webp";
+import badge13Img from "./assets/badges/badge-13-changhua.webp";
+import badge14Img from "./assets/badges/badge-14-pingtung.webp";
+import badge15Img from "./assets/badges/badge-15-chiayi-city.webp";
+import badge16Img from "./assets/badges/badge-16-hsinchu-city.webp";
+import badge17Img from "./assets/badges/badge-17-taoyuan.webp";
+import badge18Img from "./assets/badges/badge-18-newtaipei.webp";
+import badge19Img from "./assets/badges/badge-19-tainan.webp";
+import badge20Img from "./assets/badges/badge-20-kaohsiung.webp";
+import badge21Img from "./assets/badges/badge-21-taichung.webp";
+import badge22Img from "./assets/badges/badge-22-taipei.webp";
 import { EVENT_ART } from "./eventArt";
 import {
   ALL_FRAME_SRCS, ALL_STAFF_SRCS, EMOTES, GUEST_CARDS, RARITY_META,
@@ -52,7 +73,7 @@ if (typeof document !== "undefined") {
 type GameData = ApiResponse<typeof api, "getState">;
 type Settlement = ApiResponse<typeof api, "playNight">["settlement"];
 type Focus = "quality" | "speed" | "balanced";
-type Tab = "stall" | "growth" | "staff" | "menu" | "decor" | "milestones" | "ranking" | "account" | "reputation" | "donate" | "launch";
+type Tab = "stall" | "growth" | "staff" | "menu" | "decor" | "milestones" | "ranking" | "account" | "reputation" | "donate" | "launch" | "map";
 type Phase = "prep" | "serving" | "dilemma" | "settlement";
 
 const fmt = formatNumber;
@@ -417,12 +438,30 @@ function unlocksOf(data: GameData) {
   };
 }
 type Unlocks = ReturnType<typeof unlocksOf>;
+// 速度依序開放（老玩家照累計晚數判定）：1x 起步、第 3 晚 2x、
+// 第 7 晚 4x、第 10 晚跳過；未開放按鈕不顯示。
+function speedOptions(nightCount: number): number[] {
+  const night = nightCount + 1;
+  return [1, ...(night >= 3 ? [2] : []), ...(night >= 7 ? [4] : [])];
+}
+const skipUnlocked = (nightCount: number) => nightCount + 1 >= 10;
+// 台灣地圖挑戰評級（與伺服器同公式，catalog 帶門檻）
+type CountyInfo = GameData["catalog"]["counties"][number];
+type CountyStat = { revenue: number; customers: number; bestLevel: number; bestRep: number };
+function countyGrade(c: CountyInfo, st: CountyStat | undefined): string {
+  if (!st) return "";
+  for (const g of ["S", "A", "B", "C"]) {
+    const r = c.reqs[g];
+    if (r && st.bestLevel >= r.level && st.revenue >= r.revenue && st.bestRep >= r.rep) return g;
+  }
+  return "";
+}
 const TAB_UNLOCK_NIGHT: Record<Exclude<Tab, "account" | "reputation" | "donate" | "launch">, number> = {
-  stall: 1, growth: 5, staff: 3, menu: 5, decor: 5, milestones: 6, ranking: 1,
+  stall: 1, growth: 5, staff: 3, menu: 5, decor: 5, milestones: 6, ranking: 1, map: 1,
 };
 function tabUnlocked(u: Unlocks, tab: Tab): boolean {
   switch (tab) {
-    case "stall": case "account": case "reputation": case "ranking": case "donate": case "launch": return true;
+    case "stall": case "account": case "reputation": case "ranking": case "donate": case "launch": case "map": return true;
     case "growth": return u.night5 || u.milestones;
     case "staff": return u.staff;
     case "menu": case "decor": return u.night5;
@@ -431,17 +470,21 @@ function tabUnlocked(u: Unlocks, tab: Tab): boolean {
 }
 const UNLOCK_BY_NIGHT: Record<number, string> = {
   2: "叫賣招客",
-  3: "員工抽卡＋分工",
+  3: "員工抽卡＋分工、2 倍速",
   4: "定價調整＋專注",
   5: "菜單研發、攤位佈置、客人收藏卡、翻牌事件",
   6: "里程碑＋攤位擴建",
+  7: "4 倍速",
+  10: "跳過（跳到結算）",
 };
 const UNLOCK_HINT: Record<number, string> = {
   2: "營業中點擊或按住畫面叫賣蓄力，維持 90% 以上把路人喊成客人；底部「補給」點一下全員回體力加速，冷卻好再用。",
-  3: "去「員工」抽卡招募，再指派點餐／製作／給餐分工；上崗消耗體力、休息回復，老闆也可休息。",
+  3: "去「員工」抽卡招募，再指派點餐／製作／給餐分工；上崗消耗體力、休息回復，老闆也可休息。營業速度開放 2 倍速。",
   4: "備料時可逐項調整售價 %，並選專注（品質／均衡／速度）影響評價。",
   5: "研發新菜、佈置攤位、收集客人卡，營業中還會觸發翻牌。",
   6: "領里程碑獎勵、擴建攤位，往夜市傳奇邁進。",
+  7: "營業速度開放 4 倍速，尖峰夜也能快速結算。",
+  10: "營業中可跳過直接到結算（會放棄剩下的叫賣與翻牌）。",
 };
 /** 今晚目標：每晚一句，達成打勾。 */
 function nightGoal(night: number, ctx: {
@@ -682,7 +725,7 @@ export function App() {
   const newGuestToastRef = useRef(false);
   const [script, setScript] = useState<NightScript | null>(null);
   const [sessionKey, setSessionKey] = useState(0);
-  const [speed, setSpeed] = useState(2); // 預設 2x：一晚約 1 分 45 秒，不拖
+  const [speed, setSpeed] = useState(1); // 速度依序開放，預設 1x 起步
   const [skipSignal, setSkipSignal] = useState(0);
   const [notice, setNotice] = useState<string[]>([]);
   const [toast, setToast] = useState("");
@@ -692,6 +735,12 @@ export function App() {
 
   const data = game.data;
   const unlock = data ? unlocksOf(data) : null;
+  // 未開放的速度不給用：目前速度超過已開放上限就降回可用最高速
+  useEffect(() => {
+    if (!data) return;
+    const opts = speedOptions(data.state.nightCount);
+    if (!opts.includes(speed)) setSpeed(opts[opts.length - 1] ?? 1);
+  }, [data?.state.nightCount, speed]);
   // 逐品項備料預設值：第一次載入依攤位等級分配，新解鎖的菜補上預設份數，
   // 玩家自己改過的數字不動。
   const restoredSettingsRef = useRef("");
@@ -873,6 +922,15 @@ export function App() {
     mutationFn: (id: string) => api.claimMilestone({ ...auth!, id }),
     onSuccess: (res) => { setToast(res.message); invalidate(); },
     onError: () => setToast("領取失敗，請再試一次"),
+  });
+  const switchCounty = useMutation({
+    mutationFn: (countyId: string) => api.switchCounty({ ...auth!, countyId }),
+    onSuccess: (res) => {
+      setToast(res.message);
+      if (res.ok) { setTab("stall"); setPhase("prep"); setSettlement(null); setScript(null); }
+      invalidate();
+    },
+    onError: () => setToast("切換縣市失敗，請再試一次"),
   });
 
   // 進度重置（方便測試重跑新手節奏）：「更多」選單裡隨時按得到，
@@ -1363,6 +1421,11 @@ export function App() {
         menuOpen, showOnboarding, showNightTip,
         stallName: data?.state.stallName ?? "",
         night: data ? data.state.nightCount + 1 : null,
+        stallLevel: data?.state.stallLevel ?? null,
+        decor: data?.state.decor ?? [],
+        decorColors: data?.state.decorColors ?? {},
+        frontTheme: data?.state.frontTheme ?? "",
+        frontThemes: data?.state.frontThemes ?? [],
         viewport: `${window.innerWidth}x${window.innerHeight}`,
         dpr: window.devicePixelRatio,
         userAgent: navigator.userAgent,
@@ -1559,7 +1622,8 @@ export function App() {
     (a, m) => a + (prepByDish[m.id] ?? 0) * m.cost
       * (1 + (data.tonight.market.find((x) => x.dishId === m.id)?.costPct ?? 0) / 100), 0));
   const sceneMode: SceneMode =
-    phase === "serving" ? (currentFlip ? "paused" : "serving")
+    tab === "growth" ? "paused"
+    : phase === "serving" ? (currentFlip ? "paused" : "serving")
     : phase === "dilemma" ? "paused"
     : phase === "settlement" ? "celebrate"
     : "ambient";
@@ -1781,7 +1845,7 @@ export function App() {
               </span>
               <span className="flex min-w-0 flex-1 flex-col justify-center gap-0.5 leading-tight sm:gap-1">
                 <span className="flex min-w-0 items-center gap-1.5">
-                  <span className="min-w-0 flex-1 truncate text-[15px] font-black sm:max-w-[120px] sm:flex-none">{s.stallName}</span>
+                  <span className={`min-w-0 flex-1 truncate text-[15px] font-black sm:max-w-[120px] sm:flex-none ${s.nightKing ? "text-[#f0c94e]" : ""}`}>{s.nightKing && <Crown size={14} className="mr-0.5 inline text-[#f0c94e]" aria-hidden="true" />}{s.stallName}</span>
                   <span className="shrink-0 rounded-md bg-[var(--accent)]/20 px-1.5 py-px text-[11px] font-black text-[var(--accent)]">Lv.{s.stallLevel}</span>
                 </span>
                 <span className="flex min-w-0 items-center gap-1 text-[11px] font-bold text-[var(--dim)] tabular-nums sm:gap-1.5 sm:text-[12px]">
@@ -1831,9 +1895,22 @@ export function App() {
           {/* 小卡第二列：今晚目標，所有分頁/階段常駐，老闆卡高度內容一致 */}
           {showGoal && (
             <div className="mt-1 flex min-h-[22px] w-full items-center border-t border-white/10 pt-1 text-[11px] font-black tabular-nums sm:mt-1.5 sm:min-h-[27px] sm:pt-1.5 sm:text-[12px]">
-              <span className="flex min-w-0 items-center overflow-hidden">
+              <span className="flex min-w-0 flex-1 items-center overflow-hidden">
                 <GoalLine night={u.night} goal={goal} compact hud />
               </span>
+              {(() => {
+                const c = data.catalog.counties.find((x) => x.id === s.countyId);
+                if (!c) return null;
+                const g = countyGrade(c, s.countyStats[c.id]);
+                return (
+                  <button type="button" onClick={() => goTab("map")}
+                    aria-label={`目前進駐第 ${c.order} 站 ${c.name} ${c.market}${g ? `，評級 ${g}` : ""}，開啟台灣地圖挑戰`}
+                    className="pixel-chip ml-1.5 flex shrink-0 items-center gap-1 bg-[var(--surface)] px-1.5 py-0.5 text-[11px] font-black">
+                    <MapPin size={11} className="text-[var(--accent)]" aria-hidden="true" />
+                    {c.name}{g && <span className={g === "S" ? "text-[#f0c94e]" : "text-[var(--accent)]"}>{g}</span>}
+                  </button>
+                );
+              })()}
             </div>
           )}
           {/* 手機版時間條併入老闆卡：營業中第三列，桌面維持場景時間面板 */}
@@ -1863,6 +1940,7 @@ export function App() {
               { id: "staff", label: "員工", icon: Users },
               { id: "menu", label: "菜單", icon: UtensilsCrossed },
               { id: "decor", label: "佈置", icon: Armchair },
+              { id: "map", label: "地圖", icon: MapIcon },
             ] as const).map(({ id, label, icon: Icon }) => {
               const locked = !tabUnlocked(u, id);
               const unlockNight = TAB_UNLOCK_NIGHT[id];
@@ -2021,7 +2099,7 @@ export function App() {
               <div className="mt-2 flex items-center justify-between gap-2">
                 <span className="flex items-center gap-1.5 font-black"><Gauge size={16} aria-hidden="true" /> 營業速度</span>
                 <span className="pixel-chip flex overflow-hidden bg-[var(--surface)]" role="group" aria-label="預設營業速度">
-                  {[1, 2, 4].map((v) => (
+                  {speedOptions(s.nightCount).map((v) => (
                     <button key={v} type="button" onClick={() => setSpeed(v)}
                       aria-pressed={speed === v} aria-label={`預設 ${v} 倍速`}
                       className={`px-3 py-1.5 text-[13px] font-black tabular-nums ${speed === v ? "bg-[var(--accent)] text-[var(--on-accent)]" : "text-[var(--dim)]"}`}>
@@ -2409,7 +2487,7 @@ export function App() {
                 <Users size={13} aria-hidden="true" />{shoutSuccess}
               </span>
               <div className="pixel-chip ml-auto flex shrink-0 overflow-hidden bg-[var(--surface)]" role="group" aria-label="營業速度">
-                {[1, 2, 4].map((v) => (
+                {speedOptions(s.nightCount).map((v) => (
                   <button
                     key={v}
                     type="button"
@@ -2435,7 +2513,7 @@ export function App() {
                 >
                   <X size={16} aria-hidden="true" />
                 </button>
-              ) : (
+              ) : skipUnlocked(s.nightCount) ? (
                 <button
                   type="button"
                   onClick={() => {
@@ -2457,13 +2535,13 @@ export function App() {
                   <FastForward size={16} aria-hidden="true" />
                   {confirmSkip && <span aria-hidden="true">?</span>}
                 </button>
-              )}
+              ) : null}
             </div>
           </div>
         )}
 
         {tab === "growth" && tabUnlocked(u, "growth") && (
-          <div className="anim-pop-in pixel-panel absolute inset-x-0 bottom-0 top-[calc(var(--hud-bottom,148px)+8px)] z-[145] overflow-y-auto bg-[var(--bg)]/98 px-3 pb-6 sm:inset-x-auto sm:bottom-2 sm:right-3 sm:top-2 sm:w-[460px]">
+          <div className="pixel-panel absolute inset-x-0 bottom-0 top-[calc(var(--hud-bottom,148px)+8px)] z-[145] overflow-y-auto bg-[var(--bg)] px-3 pb-6 sm:inset-x-auto sm:bottom-2 sm:right-3 sm:top-2 sm:w-[460px]">
             <div className="sticky top-0 z-20 -mx-3 mb-3 flex items-center justify-between border-b border-white/5 bg-[var(--bg)] px-3 pb-2 pt-3">
               <h2 className="pixel-title flex items-center gap-2 text-xl text-[var(--accent)]">
                 <TrendingUp size={20} aria-hidden="true" /> 攤位成長
@@ -2556,6 +2634,23 @@ export function App() {
               claiming={claim.isPending}
               onClaim={(id) => claim.mutate(id)}
               onReset={afterReset}
+            />
+          </div>
+        )}
+        {tab === "map" && (
+          <div className="anim-pop-in pixel-panel absolute inset-x-0 bottom-0 top-[calc(var(--hud-bottom,148px)+8px)] z-[145] overflow-y-auto bg-[var(--bg)]/98 px-3 pb-6 sm:inset-x-auto sm:bottom-2 sm:right-3 sm:top-2 sm:w-[460px]">
+            <div className="sticky top-0 z-20 -mx-3 mb-3 flex items-center justify-between border-b border-white/5 bg-[var(--bg)] px-3 pb-2 pt-3">
+              <h2 className="pixel-title flex items-center gap-2 text-xl text-[var(--accent)]">
+                <MapIcon size={20} aria-hidden="true" /> 台灣夜市地圖挑戰
+              </h2>
+              <button type="button" onClick={() => setTab("stall")} aria-label="關閉地圖面板" className="pixel-btn flex h-11 w-11 shrink-0 items-center justify-center bg-[var(--surface)]">
+                <X size={20} />
+              </button>
+            </div>
+            <CountyMapPanel
+              data={data}
+              switching={switchCounty.isPending}
+              onSwitch={(id) => switchCounty.mutate(id)}
             />
           </div>
         )}
@@ -3186,7 +3281,14 @@ function PrepPanel(props: {
                     <DishIcon id={m.id} size={34} />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[15px] font-black leading-tight">{m.name}</span>
+                    <span className="block truncate text-[15px] font-black leading-tight">
+                      {m.name}
+                      {m.county && (
+                        <span className="ml-1.5 align-middle text-[11px] font-black text-[var(--accent)]">
+                          {data.catalog.counties.find((c) => c.id === m.county)?.name ?? ""}在地
+                        </span>
+                      )}
+                    </span>
                     <span className="mt-1 flex flex-wrap items-center gap-1 text-[12px] font-black tabular-nums">
                       <span className="pixel-chip flex items-center gap-1 bg-[var(--bg-deep)] px-1.5 py-0.5 text-[var(--dim)]"
                         title="每份成本" aria-label={`${m.name}每份成本 ${tonightCost} 元`}>
@@ -4065,7 +4167,235 @@ function PoseRow({ poses, pose, onPick, icons }: {
   );
 }
 
-function GuestCollection({ collected }: { collected: Record<string, number> }) {
+// ------------------------------------------------------- 台灣地圖挑戰面板
+// 22 縣市依夜市規模由小到大 1–22；底圖為粗顆粒像素夜市風台灣島
+// 插圖（夜海＋燈籠暖光），節點位置對應插圖島形手工校準，
+// 節點像夜市燈籠招牌：S 金燈＋專屬徽章、已解鎖亮燈、未解鎖暗色。
+const COUNTY_SHORT: Record<string, string> = {
+  lienchiang: "連江", penghu: "澎湖", kinmen: "金門", taitung: "台東",
+  hualien: "花蓮", nantou: "南投", miaoli: "苗栗", yunlin: "雲林",
+  yilan: "宜蘭", keelung: "基隆", "chiayi-county": "嘉縣",
+  "hsinchu-county": "竹縣", changhua: "彰化", pingtung: "屏東",
+  "chiayi-city": "嘉市", "hsinchu-city": "竹市", taoyuan: "桃園",
+  newtaipei: "新北", tainan: "台南", kaohsiung: "高雄",
+  taichung: "台中", taipei: "台北",
+};
+const COUNTY_PIN: Record<string, { x: number; y: number }> = {
+  lienchiang: { x: 19, y: 13.3 }, penghu: { x: 25, y: 88.5 },
+  kinmen: { x: 8, y: 47 }, taitung: { x: 67, y: 60 },
+  hualien: { x: 80, y: 40.5 }, nantou: { x: 54, y: 44.4 },
+  miaoli: { x: 47, y: 27.6 }, yunlin: { x: 35, y: 50.9 },
+  yilan: { x: 87, y: 21.1 }, keelung: { x: 86, y: 5.5 },
+  "chiayi-county": { x: 27, y: 57.4 }, "hsinchu-county": { x: 52, y: 20.5 },
+  changhua: { x: 39, y: 41.8 }, pingtung: { x: 45, y: 79.4 },
+  "chiayi-city": { x: 41, y: 58.7 }, "hsinchu-city": { x: 58, y: 16.5 },
+  taoyuan: { x: 62, y: 12 }, newtaipei: { x: 70, y: 6.8 },
+  tainan: { x: 29, y: 66.5 }, kaohsiung: { x: 35, y: 74.2 },
+  taichung: { x: 44, y: 35.4 }, taipei: { x: 78, y: 10.7 },
+};
+// S 級專屬像素徽章（22 枚縣市特色徽章，未 S 不顯示）
+const COUNTY_BADGE_IMG: Record<string, string> = { lienchiang: badge01Img, penghu: badge02Img, kinmen: badge03Img, taitung: badge04Img, hualien: badge05Img, nantou: badge06Img, miaoli: badge07Img, yunlin: badge08Img, yilan: badge09Img, keelung: badge10Img, "chiayi-county": badge11Img, "hsinchu-county": badge12Img, changhua: badge13Img, pingtung: badge14Img, "chiayi-city": badge15Img, "hsinchu-city": badge16Img, taoyuan: badge17Img, newtaipei: badge18Img, tainan: badge19Img, kaohsiung: badge20Img, taichung: badge21Img, taipei: badge22Img };
+function CountyMapPanel({ data, switching, onSwitch }: {
+  data: GameData;
+  switching: boolean;
+  onSwitch: (countyId: string) => void;
+}) {
+  const s = data.state;
+  const counties = data.catalog.counties;
+  const [selectedId, setSelectedId] = useState(s.countyId);
+  const [confirmSwitch, setConfirmSwitch] = useState(false);
+  const selected = counties.find((c) => c.id === selectedId) ?? counties[0]!;
+  const selStat = s.countyStats[selected.id];
+  const selGrade = countyGrade(selected, selStat);
+  const selLocked = selected.tier > s.countyUnlocked;
+  const selCurrent = selected.id === s.countyId;
+  const sCount = counties.filter((c) => countyGrade(c, s.countyStats[c.id]) === "S").length;
+  const nextGrade = ["C", "B", "A", "S"].find((g) =>
+    !selGrade || "CBAS".indexOf(g) > "CBAS".indexOf(selGrade));
+  const req = nextGrade ? selected.reqs[nextGrade] : undefined;
+  const progressRow = (label: string, cur: number, target: number, unit: string) => (
+    <div key={label} className="flex items-center gap-2 text-[12px] font-bold tabular-nums">
+      <span className="w-16 shrink-0 text-[var(--dim)]">{label}</span>
+      <span className="h-2 min-w-0 flex-1 overflow-hidden border border-[#211e29] bg-black/30" style={{ borderRadius: 3 }} aria-hidden="true">
+        <span className="block h-full bg-[var(--accent)]"
+          style={{ width: `${Math.min(100, target > 0 ? (cur / target) * 100 : 100)}%` }} />
+      </span>
+      <span className="shrink-0">{fmt(cur)}/{fmt(target)}{unit}</span>
+    </div>
+  );
+  return (
+    <div>
+      <p className="text-[13px] font-bold leading-snug text-[var(--dim)]">
+        依夜市規模分級挑戰：同難度縣市任選進駐，任一縣市拿到 <span className="text-[#f0c94e]">S 級</span>開放下一難度全部縣市，
+        22 縣市全 S 成為<span className="text-[#f0c94e]">台灣夜市王</span>（金招牌）。
+        切換縣市等同重新開始，員工與客人收藏保留。
+      </p>
+      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[12px] font-black tabular-nums">
+        <span className="pixel-chip bg-[var(--surface)] px-2 py-1">S 級 {sCount}/22</span>
+        <span className="pixel-chip bg-[var(--surface)] px-2 py-1">已解鎖難度 {s.countyUnlocked}/5</span>
+        {s.nightKing && (
+          <span className="pixel-chip flex items-center gap-1 bg-[#f0c94e] px-2 py-1 text-[#3d2f16]">
+            <Crown size={13} aria-hidden="true" /> 台灣夜市王
+          </span>
+        )}
+      </div>
+
+      {/* 地圖：像素夜市風台灣島＋燈籠招牌節點 */}
+      <div className="pixel-panel relative mt-2.5 overflow-hidden bg-[#10182e]"
+        style={{ aspectRatio: "720 / 988" }}>
+        <img src={taiwanMapImg} alt="像素風台灣夜市地圖，22 個縣市挑戰燈籠節點" draggable={false}
+          className="absolute inset-0 h-full w-full object-cover" />
+        {counties.map((c) => {
+          const g = countyGrade(c, s.countyStats[c.id]);
+          const locked = c.tier > s.countyUnlocked;
+          const current = c.id === s.countyId;
+          const pos = COUNTY_PIN[c.id] ?? { x: 50, y: 50 };
+          return (
+            <button key={c.id} type="button"
+              onClick={() => { setSelectedId(c.id); setConfirmSwitch(false); }}
+              aria-pressed={selectedId === c.id}
+              aria-label={`${c.name} ${c.market}，難度 ${c.tier}${locked ? "，未解鎖" : g ? `，評級 ${g}` : ""}${g === "S" ? `，已獲得${c.badge}` : ""}${current ? "，目前進駐" : ""}`}
+              className={`absolute flex h-[26px] -translate-x-1/2 -translate-y-1/2 items-center justify-center gap-0.5 whitespace-nowrap border-2 px-1.5 text-[11px] font-black tracking-wide ${
+                g === "S"
+                  ? "border-[#8a6a1c] bg-[#f0c94e] text-[#3d2f16] shadow-[0_0_14px_4px_rgba(240,201,78,0.65)]"
+                  : current
+                    ? "border-[#f0c94e] bg-[#e8a04c] text-[#3d2f16] shadow-[0_0_12px_3px_rgba(232,160,76,0.7)]"
+                    : locked
+                      ? "border-[#211e29]/70 bg-[#26242f]/80 text-[#6f6a7d]"
+                      : "border-[#211e29] bg-[#f6d9a0] text-[#3d2f16] shadow-[0_0_10px_2px_rgba(246,217,160,0.55)]"
+              } ${selectedId === c.id ? "z-10 scale-125" : ""}`}
+              style={{ left: `${pos.x}%`, top: `${pos.y}%`, borderRadius: 8, minWidth: 0, minHeight: 26 }}>
+              {current && (
+                <span className="absolute -top-4 left-1/2 flex -translate-x-1/2 items-center justify-center border border-[#211e29] bg-[var(--vermillion)] px-0.5 text-white"
+                  style={{ borderRadius: 4 }} aria-hidden="true">
+                  <Store size={11} />
+                </span>
+              )}
+              {g === "S" && (
+                <img src={COUNTY_BADGE_IMG[c.id]} alt="" draggable={false}
+                  className="pointer-events-none h-[20px] w-[20px] max-w-none object-contain [image-rendering:pixelated]" />
+              )}
+              {locked && <Lock size={10} aria-hidden="true" />}
+              <span>{COUNTY_SHORT[c.id] ?? c.name}</span>
+              {g && g !== "S" && <span className="text-[10px] opacity-80">{g}</span>}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* 選取縣市詳情：代表夜市、難度、係數、門檻進度、徽章 */}
+      <section aria-label={`${selected.name}詳情`} className="pixel-panel mt-2.5 bg-[var(--surface)] px-3 py-2.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <h3 className="pixel-title text-base">
+            {selected.name}・{selected.market}
+          </h3>
+          <span className="pixel-chip bg-[var(--bg-deep)] px-1.5 py-0.5 text-[11px] font-black">難度 {selected.tier}</span>
+          {selGrade && (
+            <span className={`pixel-chip px-1.5 py-0.5 text-[11px] font-black ${selGrade === "S" ? "bg-[#f0c94e] text-[#3d2f16]" : "bg-[var(--accent)] text-[var(--on-accent)]"}`}>
+              評級 {selGrade}
+            </span>
+          )}
+          {selCurrent && <span className="pixel-chip bg-[var(--mint)] px-1.5 py-0.5 text-[11px] font-black text-[#1d2b24]">目前進駐</span>}
+          {selLocked && <span className="pixel-chip bg-[var(--bg-deep)] px-1.5 py-0.5 text-[11px] font-black text-[var(--dim)]">未解鎖</span>}
+        </div>
+        <p className="mt-1 text-[12px] font-bold tabular-nums text-[var(--dim)]">
+          人潮 ×{selected.crowd.toFixed(2)}・租金 ×{selected.rent.toFixed(2)}・價格容忍 ×{selected.priceTol.toFixed(2)}
+
+        </p>
+        {selLocked ? (
+          <p className="mt-1.5 text-[13px] font-bold text-[var(--dim)]">
+            把任一難度 {selected.tier - 1} 縣市挑戰到 S 級，即可解鎖難度 {selected.tier} 全部縣市。
+          </p>
+        ) : req && nextGrade ? (
+          <div className="mt-1.5 space-y-1" aria-label={`下一評級 ${nextGrade} 門檻進度`}>
+            <p className="text-[12px] font-black">下一評級 {nextGrade} 門檻</p>
+            {progressRow("攤位等級", selStat?.bestLevel ?? 1, req.level, " 級")}
+            {progressRow("累計營業額", selStat?.revenue ?? 0, req.revenue, " 元")}
+            {progressRow("最高口碑", selStat?.bestRep ?? 0, req.rep, "")}
+          </div>
+        ) : (
+          <div className="mt-2 flex items-center gap-2.5">
+            <img src={COUNTY_BADGE_IMG[selected.id]} alt={`${selected.name} S 級徽章`}
+              draggable={false}
+              className="h-16 w-16 shrink-0 object-contain drop-shadow-[0_0_10px_rgba(240,201,78,0.65)] [image-rendering:pixelated]" />
+            <span>
+              <span className="block text-[14px] font-black text-[#f0c94e]">S 級制霸！「{selected.badge}」</span>
+              <span className="block text-[12px] font-bold text-[var(--dim)]">
+                {selStat?.sAt ? `取得日期 ${selStat.sAt}` : "取得日期：舊紀錄未保存"}
+              </span>
+            </span>
+          </div>
+        )}
+        {!selCurrent && !selLocked && (
+          confirmSwitch ? (
+            <div className="mt-2.5">
+              <p className="text-[12px] font-bold leading-snug text-[var(--dim)]">
+                切換到{selected.name}等同重新開始：攤位等級、錢、菜單、佈置與口碑重置；
+                員工與客人收藏保留。確定嗎？
+              </p>
+              <div className="mt-1.5 flex gap-1.5">
+                <button type="button" disabled={switching}
+                  onClick={() => { setConfirmSwitch(false); onSwitch(selected.id); }}
+                  className="pixel-btn flex-1 bg-[var(--vermillion)] px-3 py-2 font-black text-white disabled:opacity-40">
+                  確定切換進駐
+                </button>
+                <button type="button" onClick={() => setConfirmSwitch(false)}
+                  className="pixel-btn bg-[var(--surface-2)] px-3 py-2 font-black">
+                  取消
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button type="button" disabled={switching} onClick={() => setConfirmSwitch(true)}
+              className="pixel-btn mt-2.5 w-full bg-[var(--accent)] px-3 py-2 font-black text-[var(--on-accent)] disabled:opacity-40">
+              切換進駐{selected.name}（重新開始）
+            </button>
+          )
+        )}
+      </section>
+
+      {/* 清單 1–22：順序編號、評級、鎖定、目前進駐 */}
+      <ol className="mt-2.5 space-y-1" aria-label="22 縣市挑戰順序清單">
+        {counties.map((c) => {
+          const g = countyGrade(c, s.countyStats[c.id]);
+          const locked = c.tier > s.countyUnlocked;
+          const current = c.id === s.countyId;
+          return (
+            <li key={c.id}>
+              <button type="button"
+                onClick={() => { setSelectedId(c.id); setConfirmSwitch(false); }}
+                aria-pressed={selectedId === c.id}
+                aria-label={`第 ${c.order} 站 ${c.name} ${c.market}${locked ? "，未解鎖" : g ? `，評級 ${g}` : ""}${current ? "，目前進駐" : ""}`}
+                className={`flex w-full items-center gap-2 border-2 px-2.5 py-1.5 text-left text-[13px] font-black tabular-nums ${
+                  selectedId === c.id ? "border-[var(--accent)] bg-[var(--surface-2)]"
+                  : "border-[#211e29] bg-[var(--surface)]"
+                } ${locked ? "opacity-55" : ""}`}
+                style={{ borderRadius: 9 }}>
+                <span className="min-w-0 flex-1 truncate">{c.name}・{c.market}</span>
+                <span className="shrink-0 text-[11px] text-[var(--dim)]">難度 {c.tier}</span>
+                {current && <MapPin size={13} className="shrink-0 text-[var(--mint)]" aria-hidden="true" />}
+                {locked
+                  ? <Lock size={13} className="shrink-0 text-[var(--dim)]" aria-hidden="true" />
+                  : g
+                    ? <span className={`flex shrink-0 items-center gap-1 ${g === "S" ? "text-[#f0c94e]" : "text-[var(--accent)]"}`}>
+                        {g === "S" && <img src={COUNTY_BADGE_IMG[c.id]} alt="" draggable={false} className="h-5 w-5 object-contain [image-rendering:pixelated]" />}
+                        {g} 級
+                      </span>
+                    : <span className="shrink-0 text-[11px] text-[var(--dim)]">未評級</span>}
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
+function GuestCollection({ collected, guestCounty, counties }: {
+  collected: Record<string, number>;
+  guestCounty: Record<string, string>;
+  counties: CountyInfo[];
+}) {
   // 大圖不常駐佔畫面：點小卡才彈出大卡，點背景或 X 關閉
   const [openId, setOpenId] = useState<string | null>(null);
   const [filter, setFilter] = useState<CardRarity | "all">("all");
@@ -4172,6 +4502,8 @@ function GuestCollection({ collected }: { collected: Record<string, number> }) {
                 <img
                   src={c.src}
                   alt=""
+                  loading="lazy"
+                  decoding="async"
                   draggable={false}
                   className="absolute left-1/2 top-1/2 object-contain"
                   style={{
@@ -4273,6 +4605,14 @@ function GuestCollection({ collected }: { collected: Record<string, number> }) {
                           ? "極少數夜晚才會出現的稀有客人，成功交易後才會亮起並揭開面具。"
                           : "來訪並成功交易後才會亮起，名字也會揭曉。"
                         : current.desc}
+                    </p>
+                    <p className="mt-1 flex items-center justify-center gap-1 text-[12px] font-black text-[var(--accent)]">
+                      <MapPin size={12} aria-hidden="true" />
+                      出沒：{(() => {
+                        const cid = guestCounty[current.id];
+                        const c = cid ? counties.find((x) => x.id === cid) : undefined;
+                        return c ? `${c.name}・${c.market}` : "全台夜市";
+                      })()}
                     </p>
                   </div>
                 </div>
@@ -5125,6 +5465,8 @@ function RetentionPanel(props: {
   );
 }
 
+const stallPreviewCache = new Map<string, string>();
+
 function GrowthPanel(props: {
   data: GameData;
   auth: { accountId: string; token: string };
@@ -5146,20 +5488,33 @@ function GrowthPanel(props: {
   // 預覽圖由主場景同一個 renderer 離屏渲染成靜態圖（不建第二個
   // WebGL context，雙開在內顯上會把瀏覽器打崩）；面板開啟時主
   // 迴圈已暫停，這裡只在切等級時截一張。
-  const [previewImg, setPreviewImg] = useState<string | null>(null);
+  // 預覽小圖快取（模組層，關面板不釋放）：同等級＋同佈置/主題/招牌
+  // 直接用快取，開啟面板不再離屏渲染；佈置變更 key 不同自然重抓。
+  const previewKey = `v2|${previewLevel}|${s.decor.join(",")}|${s.frontTheme}|${s.stallName}`;
+  const [previewImg, setPreviewImg] = useState<string | null>(
+    () => stallPreviewCache.get(previewKey) ?? null,
+  );
   useEffect(() => {
+    const hit = stallPreviewCache.get(previewKey);
+    if (hit) { setPreviewImg(hit); return; }
     setPreviewImg(null);
     let tries = 0;
     let timer = 0;
     const grab = () => {
       const url = captureStallPreview(previewLevel);
-      if (url) { setPreviewImg(url); return; }
+      if (url) {
+        if (stallPreviewCache.size > 24) stallPreviewCache.clear();
+        stallPreviewCache.set(previewKey, url);
+        setPreviewImg(url);
+        return;
+      }
       tries += 1;
       if (tries < 6) timer = window.setTimeout(grab, 350);
     };
-    grab();
+    // 先讓面板畫出來，下一幀再離屏渲染預覽，開啟不卡
+    timer = window.setTimeout(grab, 60);
     return () => window.clearTimeout(timer);
-  }, [previewLevel]);
+  }, [previewLevel, previewKey]);
   const rename = useMutation({
     mutationFn: (n: string) => api.renameStall({ ...props.auth, name: n }),
     onSuccess: () => { props.setToast("招牌換好了！"); props.onRenamed(); },
@@ -5381,7 +5736,8 @@ function GrowthPanel(props: {
       <RetentionPanel data={data} auth={props.auth} today={props.today}
         setToast={props.setToast} onChanged={props.onRenamed} />
 
-      <GuestCollection collected={s.guestCards} />
+      <GuestCollection collected={s.guestCards}
+        guestCounty={data.catalog.guestCounty} counties={data.catalog.counties} />
     </section>
   );
 }
@@ -5471,26 +5827,31 @@ function MenuPanel(props: {
   const { data } = props;
   const s = data.state;
   const owned = data.catalog.menu.filter((m) => s.menu.includes(m.id));
+  const county = data.catalog.counties.find((c) => c.id === s.countyId);
+  // 只列一般菜單＋目前進駐縣市的在地菜（其他縣市的進駐後才出現）
+  const visible = data.catalog.menu.filter((m) => !m.county || m.county === s.countyId);
   return (
     <section aria-label="菜單研發">
       <div className="pixel-panel bg-[var(--surface)] px-4 py-3">
         <p className="flex flex-wrap items-center gap-2 text-sm font-black tabular-nums">
-          目前販售 {owned.length} / {data.catalog.menu.length} 道
+          目前販售 {owned.length} 道
+          {county && <span className="text-[var(--accent)]">・{county.name}在地菜已解鎖</span>}
           <span className="flex items-center gap-1" aria-hidden="true">
             {owned.map((m) => <DishIcon key={m.id} id={m.id} size={26} />)}
           </span>
         </p>
         <p className="mt-1 text-xs font-bold text-[var(--dim)]">
           研發新菜色讓客人有更多選擇，備料與定價在開攤前設定。
+          {county ? `${county.name}在地小吃進駐即解鎖，在地客人特別愛點；換縣市會換成當地菜單。` : ""}
         </p>
       </div>
       <ul className="mt-3 space-y-2">
-        {data.catalog.menu.map((m) => (
+        {visible.map((m) => (
           <ShopItemCard
             key={m.id}
             title={m.name}
             desc={m.desc}
-            meta={`定價 ${m.price} 元・每份利潤 ${m.price - m.cost} 元`}
+            meta={`${m.county ? `${county?.name ?? ""}在地・` : ""}定價 ${m.price} 元・每份利潤 ${m.price - m.cost} 元${m.county ? "・人氣高" : ""}`}
             owned={s.menu.includes(m.id)}
             lockedLevel={m.level}
             stallLevel={s.stallLevel}
@@ -5517,6 +5878,7 @@ function FrontThemePicker(props: {
   buying: boolean;
   decorId: string;
   decorName: string;
+  decorOwned: boolean;
   onBuyTheme: (id: string, decorId: string) => void;
   onOpenDonate: () => void;
 }) {
@@ -5525,67 +5887,69 @@ function FrontThemePicker(props: {
   const currentId = s.decorColors?.[props.decorId]
     ?? (props.decorId === "seats" ? s.frontTheme : "night-red");
   const current = data.catalog.frontThemes.find((t) => t.id === currentId);
+  // 色塊選色（2027-01-02 使用者：色塊就好、省空間）：一排色塊點了
+  // 直接套用，未擁有的色塊下方標價格、點了購買並套用。
   return (
-    <div className="mt-2.5 border-t-2 border-dashed border-[var(--border)] pt-2.5">
-      <p className="flex items-center gap-1.5 text-[13px] font-black">
-        <Armchair size={15} className="text-[var(--accent)]" aria-hidden="true" />
+    <div className="mt-2 border-t-2 border-dashed border-[var(--border)] pt-2">
+      <p className="text-[13px] font-black">
         {props.decorName}配色
-        <span className="text-xs font-bold text-[var(--dim)]">
-          目前「{current?.name ?? "夜市紅"}」・買一次，之後每個擺設都能免費切換各自的顏色
+        <span className="ml-1.5 text-xs font-bold text-[var(--dim)]">
+          目前「{current?.name ?? "夜市紅"}」
+          {!props.decorOwned && "・佈置後套用"}
         </span>
       </p>
-      <ul className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+      <ul className="mt-1.5 flex flex-wrap gap-2" aria-label={`${props.decorName}配色色塊`}>
         {data.catalog.frontThemes.map((t) => {
           const art = FRONT_THEME_ART[t.id] ?? FRONT_THEME_ART["night-red"]!;
           const ownedTheme = s.frontThemes.includes(t.id);
           const active = currentId === t.id;
           const afford = s.money >= t.cost;
+          const label = active
+            ? `${props.decorName}目前配色${t.name}`
+            : ownedTheme
+              ? `${props.decorName}換上${t.name}`
+              : t.donateOnly
+                ? `${t.name}是支持老闆專屬換色，看贊助說明`
+                : afford
+                  ? `購買換色${t.name}換到${props.decorName}，${fmt(t.cost)} 元`
+                  : `${t.name}需要 ${fmt(t.cost)} 元，目前錢不夠`;
           return (
-            <li key={t.id}
-              className={`pixel-panel px-3 py-2.5 ${active ? "bg-[var(--surface-2)]" : "bg-[var(--bg-deep)]"}`}>
-              <div className="relative h-11" aria-hidden="true">
-                <span className="absolute left-1/2 top-1 h-2.5 w-10 -translate-x-1/2 rounded-full border-2 border-[#211e29] bg-[#e8e2d4]" />
-                <span className="absolute left-1/2 top-3.5 h-4 w-1 -translate-x-1/2 bg-[#8a8f9a]" />
-                <span className="absolute left-[16%] top-4 h-2 w-6 border-2 border-[#211e29]" style={{ background: art.chair, borderRadius: 3 }} />
-                <span className="absolute left-[16%] top-6 h-3.5 w-5 border-2 border-[#211e29]" style={{ background: art.chairDark, borderRadius: 3 }} />
-                <span className="absolute right-[16%] top-4 h-2 w-6 border-2 border-[#211e29]" style={{ background: art.chair, borderRadius: 3 }} />
-                <span className="absolute right-[16%] top-6 h-3.5 w-5 border-2 border-[#211e29]" style={{ background: art.chairDark, borderRadius: 3 }} />
-                <span className="absolute left-1/2 top-0 h-2 w-2 -translate-x-1/2 rounded-full border border-[#211e29]" style={{ background: art.accent }} />
-                <span className="absolute right-0 top-0 h-3 w-4 border-2 border-[#211e29]" style={{ background: art.flagA, borderRadius: 2 }} />
-                <span className="absolute left-0 top-0 h-3 w-4 border-2 border-[#211e29]" style={{ background: art.flagB, borderRadius: 2 }} />
-              </div>
-              <p className="mt-1 flex items-center gap-1.5 font-black leading-tight">
-                {t.name}
-                {t.demand > 0 && (
-                  <span className="text-[11px] font-bold text-[var(--mint)]">客人 +{t.demand}</span>
+            <li key={t.id} className="flex w-[52px] flex-col items-center gap-0.5">
+              <button
+                type="button"
+                disabled={props.buying || active || (!ownedTheme && !t.donateOnly && !afford)}
+                onClick={() => (t.donateOnly && !ownedTheme
+                  ? props.onOpenDonate()
+                  : props.onBuyTheme(t.id, props.decorId))}
+                aria-label={label}
+                aria-pressed={active}
+                title={t.name}
+                className={`relative flex h-11 w-11 items-center justify-center overflow-hidden disabled:opacity-100 ${
+                  active ? "ring-2 ring-[var(--accent)] ring-offset-2 ring-offset-[var(--surface)]" : ""
+                } ${!ownedTheme && !t.donateOnly && !afford ? "opacity-45" : ""}`}
+                style={{
+                  borderRadius: 10,
+                  border: "2.5px solid #211e29",
+                  background: `linear-gradient(135deg, ${art.chair} 0 55%, ${art.flagB} 55% 82%, ${art.accent} 82% 100%)`,
+                }}
+              >
+                {active && (
+                  <Check size={20} aria-hidden="true" className="text-white"
+                    style={{ filter: "drop-shadow(0 1px 2px rgba(0,0,0,.8))" }} />
                 )}
-              </p>
-              <p className="line-clamp-2 min-h-[32px] text-[12px] leading-snug text-[var(--dim)]">{t.desc}</p>
-              {active ? (
-                <span className="mt-1.5 flex min-h-[44px] items-center justify-center gap-1 pixel-chip bg-[var(--surface)] px-2 py-2 text-sm font-black text-[var(--mint)]">
-                  <Check size={15} aria-hidden="true" /> 使用中
-                </span>
-              ) : ownedTheme ? (
-                <button type="button" disabled={props.buying}
-                  onClick={() => props.onBuyTheme(t.id, props.decorId)}
-                  aria-label={`${props.decorName}換上${t.name}`}
-                  className="pixel-btn mt-1.5 min-h-[44px] w-full bg-[var(--surface-2)] px-2 py-2 text-sm font-black disabled:opacity-50">
-                  換上這色
-                </button>
-              ) : t.donateOnly ? (
-                <button type="button" onClick={props.onOpenDonate}
-                  aria-label={`${t.name}是支持老闆專屬換色，看贊助說明`}
-                  className="pixel-btn mt-1.5 flex min-h-[44px] w-full items-center justify-center gap-1 bg-[#4a3a20] px-2 py-2 text-sm font-black text-[#ffe9a8]">
-                  <Heart size={14} aria-hidden="true" /> 贊助解鎖
-                </button>
-              ) : (
-                <button type="button" disabled={props.buying || !afford}
-                  onClick={() => props.onBuyTheme(t.id, props.decorId)}
-                  aria-label={afford ? `購買換色${t.name}換到${props.decorName}，${fmt(t.cost)} 元` : `${t.name}需要 ${fmt(t.cost)} 元，目前錢不夠`}
-                  className="pixel-btn mt-1.5 min-h-[44px] w-full bg-[var(--accent)] px-2 py-2 text-sm font-black tabular-nums text-[var(--on-accent)] disabled:opacity-50">
-                  {afford ? `購買 ${fmt(t.cost)}` : `錢不夠 ${fmt(t.cost)}`}
-                </button>
-              )}
+                {t.donateOnly && !ownedTheme && (
+                  <Heart size={16} aria-hidden="true" className="text-white"
+                    style={{ filter: "drop-shadow(0 1px 2px rgba(0,0,0,.8))" }} />
+                )}
+              </button>
+              <span className={`text-center text-[11px] font-bold leading-tight ${
+                active ? "text-[var(--accent)]" : "text-[var(--dim)]"}`}>
+                {t.name}
+                {!ownedTheme && !t.donateOnly && (
+                  <span className="block tabular-nums">{fmt(t.cost)}</span>
+                )}
+                {t.donateOnly && !ownedTheme && <span className="block">贊助</span>}
+              </span>
             </li>
           );
         })}
@@ -5648,9 +6012,12 @@ function DecorPanel(props: {
               art={(
                 <span className="block h-full w-full"
                   style={s.decorColors?.[m.id] ? {
-                    background: `linear-gradient(160deg, ${(FRONT_THEME_ART[s.decorColors[m.id]!] ?? FRONT_THEME_ART["night-red"]!).chair}55, transparent 70%)`,
+                    background: (FRONT_THEME_ART[s.decorColors[m.id]!] ?? FRONT_THEME_ART["night-red"]!).chair,
+                    boxShadow: `inset 0 0 0 3px ${(FRONT_THEME_ART[s.decorColors[m.id]!] ?? FRONT_THEME_ART["night-red"]!).accent}`,
                   } : undefined}>
-                  <DecorArt id={m.id} />
+                  <DecorArt id={m.id} tint={s.decorColors?.[m.id]
+                    ? (FRONT_THEME_ART[s.decorColors[m.id]!] ?? FRONT_THEME_ART["night-red"]!).chairDark
+                    : undefined} />
                 </span>
               )}
               extra={(
@@ -5676,6 +6043,7 @@ function DecorPanel(props: {
                       buying={props.buying}
                       decorId={m.id}
                       decorName={m.name}
+                      decorOwned={s.decor.includes(m.id)}
                       onBuyTheme={props.onBuyTheme}
                       onOpenDonate={props.onOpenDonate}
                     />
