@@ -1,29 +1,20 @@
-export type ApiRequest<T> = T;
-export type ApiResponse<T, K extends keyof T> = T[K] extends (...args: any[]) => infer R ? Awaited<R> : any;
+// Typed RPC client. Types come straight from `server/src/actions.ts` — no
+// codegen. `createActionClient` returns a proxy that POSTs `{action, args}`
+// to `./actions` and returns the typed response.
+//
+// `import type { Actions }` is type-only by design: the client bundle never
+// pulls in any server runtime (bun:sqlite, file APIs, etc.). With
+// `verbatimModuleSyntax: true`, dropping `type` is a compile error.
 
-async function callAction(name: string, args: unknown): Promise<unknown> {
-  const response = await fetch(`/api/${encodeURIComponent(name)}`, {
-    method: "POST",
-    headers: { "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify(args ?? {}),
-  });
-  const text = await response.text();
-  let data: unknown = null;
-  if (text) {
-    try { data = JSON.parse(text); } catch { throw new Error("伺服器回傳格式不正確"); }
-  }
-  if (!response.ok) {
-    const message = typeof data === "object" && data !== null && "error" in data
-      ? String((data as { error: unknown }).error)
-      : `請求失敗（${response.status}）`;
-    throw new Error(message);
-  }
-  return data;
-}
+import type { Actions } from "../../server/src/actions";
+import { createActionClient } from "@hatch/space-sdk/client";
 
-export const api = new Proxy({}, {
-  get(_target, name: string) {
-    if (typeof name !== "string") return undefined;
-    return (args: unknown) => callAction(name, args);
-  },
-}) as { [action: string]: (args?: any) => Promise<any> };
+export const api = createActionClient<typeof Actions>();
+
+// Re-exported for convenience so client code can do
+//
+//     import { api, type ApiResponse } from "./api";
+//     type Article = ApiResponse<typeof api, "listArticles">["articles"][number];
+//
+// They are also available directly from "@hatch/space-sdk/client".
+export type { ApiRequest, ApiResponse } from "@hatch/space-sdk/client";

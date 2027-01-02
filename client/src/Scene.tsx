@@ -137,6 +137,8 @@ type SceneProps = {
   /** 音效事件：點餐完成 / 售完（上層決定播不播） */
   onSfx?: (kind: "order" | "soldout") => void;
   qualityMode?: QualityMode;
+  /** 暫停主場景渲染（成長面板開啟時） */
+  paused?: boolean;
 };
 
 type Mood = "curious" | "happy" | "neutral" | "impatient" | "angry" | "delighted" | "sad";
@@ -2472,6 +2474,7 @@ export function Scene(props: SceneProps) {
       <Hd2dStage
         key={p.qualityMode ?? "auto"}
         qualityMode={p.qualityMode}
+        paused={p.paused}
         frame={hdFrame}
         projectionRef={projectionRef}
         onFallback={() => {}}

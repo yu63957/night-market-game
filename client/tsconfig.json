@@ -3,8 +3,6 @@
   "compilerOptions": {
     "lib": ["ES2022", "DOM"],
     "jsx": "react-jsx",
-    "noImplicitAny": false,
-    "strict": false,
     "types": ["bun-types", "react", "react-dom"],
     "rootDir": "..",
     "tsBuildInfoFile": "./.tsbuildinfo.client",
@@ -13,5 +11,5 @@
       "@space/privileged": ["../server/.generated/privileged.contract"]
     }
   },
-  "include": ["src/**/*"]
+  "include": ["src/**/*", "../server/src/**/*"]
 }

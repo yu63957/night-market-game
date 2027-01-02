@@ -1040,9 +1040,10 @@ export function customerFrame(props: {
   let frame: FrameName = "idle";
   let nextFrame: FrameName = "idle";
   let blend = 0;
-  // 幀間交叉淡化：段落後半平滑過渡到下一幀，4 幀走路不再瞬間跳幀卡住
+  // 幀間交叉淡化：只在段落最後 18% 過渡，淡化窗太長會雙頭殘影、
+  // 看起來頭忽大忽小；短窗保留順暢又不疊影
   const fade = (frac: number) => {
-    const x = Math.min(1, Math.max(0, (frac - 0.45) / 0.55));
+    const x = Math.min(1, Math.max(0, (frac - 0.82) / 0.18));
     return x * x * (3 - 2 * x);
   };
   let bobY = 0;
@@ -1732,7 +1733,7 @@ export function staffFrame(props: {
     nextFrame = props.role === "cashier" ? (alt ? "cashier2" : "cashier1")
       : props.role === "server" ? (alt ? "serve2" : "serve1")
       : (alt ? "cook2" : "cook1");
-    const fx = Math.min(1, Math.max(0, (((t / 0.3) % 1) - 0.45) / 0.55));
+    const fx = Math.min(1, Math.max(0, (((t / 0.3) % 1) - 0.82) / 0.18));
     blend = fx * fx * (3 - 2 * fx);
     bobY = Math.sin(5 * t) * 0.8;
     jitterX = Math.sin(6 * t) * 0.4;

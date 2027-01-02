@@ -453,7 +453,7 @@ let requestStageRender: (() => void) | null = null;
 
 /** 已掛載的舞台（主場景＋成長預覽可能同時存在）：擷取回報與顯示
  *  診斷都以畫布最大者（主場景）為準，預覽小舞台不搶。 */
-type StageHandle = { area: () => number; capture: () => string | null };
+type StageHandle = { area: () => number; capture: () => string | null; preview: (level: number) => string | null };
 const stageHandles = new Set<StageHandle>();
 
 /** 擷取主場景目前畫面：同步重畫一幀後立刻讀 drawing buffer
@@ -467,6 +467,19 @@ export function captureStageFrame(): string | null {
     if (area > bestArea) { best = handle; bestArea = area; }
   }
   return best ? best.capture() : null;
+}
+
+/** 成長預覽：用主場景同一個 renderer 離屏渲染指定等級攤位成靜態圖。
+ *  絕不建立第二個 WebGL context——雙 context 在內顯上會把整個
+ *  瀏覽器打崩（2027-01-01 使用者 PC Edge 實證）。 */
+export function captureStallPreview(level: number): string | null {
+  let best: StageHandle | null = null;
+  let bestArea = -1;
+  for (const handle of stageHandles) {
+    const area = handle.area();
+    if (area > bestArea) { best = handle; bestArea = area; }
+  }
+  return best ? best.preview(level) : null;
 }
 
 function queueAtlasUpload(atlas: FrameAtlas) {
@@ -2384,12 +2397,17 @@ export function Hd2dStage(props: {
   onFallback: () => void;
   /** 手動畫質：auto 依裝置+掉幀自動降級；手動指定不自動降 */
   qualityMode?: QualityMode;
+  /** 暫停渲染迴圈（成長面板開啟時）：面板只看靜態預覽圖，
+   *  主場景停畫省 GPU，關閉面板自動恢復。 */
+  paused?: boolean;
 }) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const frameRef = useRef(props.frame);
   frameRef.current = props.frame;
   const fallbackRef = useRef(props.onFallback);
   fallbackRef.current = props.onFallback;
+  const pausedRef = useRef(props.paused ?? false);
+  pausedRef.current = props.paused ?? false;
   const projRef = props.projectionRef;
 
   useEffect(() => {
@@ -2971,6 +2989,8 @@ export function Hd2dStage(props: {
     const loop = (now: number, gen = loopGen, schedule = true, force = false) => {
       if (disposed || gen !== loopGen) return;
       if (schedule) raf = requestAnimationFrame((t) => loop(t, gen));
+      // 面板開啟暫停：不渲染、不推進 elapsed，關閉後無縫恢復
+      if (pausedRef.current && !force) { last = now; return; }
       // 鎖 60fps：桌面高更新率螢幕（144/240Hz）若照 rAF 全速跑，
       // 後製等於每秒跑 144~240 趟，GPU 被打滿整機卡頓/當機；
       // 像素風畫面 60fps 已足夠，手機 120Hz 同理省電不掉幀。
@@ -3199,7 +3219,14 @@ export function Hd2dStage(props: {
           wz + (c.id % 13) * 0.004);
         rigC.body.renderOrder = 14 + Math.round((wz + 0.2) * 10);
         rigC.reflection.visible = quality !== "low" && rigC.body.visible;
-        rigC.group.scale.setScalar(c.pop);
+        // 深度補償：櫃檯車道（z≈0）到前景座位（z≈3）透視顯示
+        // 大小差約 42%，客人換車道走動就忽大忽小。依相機距離
+        // 反向縮放立牌壓平 70% 透視差（以 y=90 車道 z=0.9 為
+        // 基準大小不變），保留一點前後層次但不再跳大小。
+        const depthComp = Math.min(1.18, Math.max(0.78,
+          Math.pow(Math.max(0.55,
+            (camera.position.z - wz) / Math.max(1, camera.position.z - 0.9)), 0.7)));
+        rigC.group.scale.setScalar(c.pop * depthComp);
         rigC.flip.scale.x = c.facing;
         rigC.body.position.set(jitterX * 0.008, -bobY * 0.014, 0);
         rigC.body2.position.set(jitterX * 0.008, -bobY * 0.014, 0.002);
@@ -3533,6 +3560,34 @@ export function Hd2dStage(props: {
           return null;
         }
       },
+      preview: (level: number) => {
+        if (disposed || contextLost) return null;
+        try {
+          const frame = frameRef.current;
+          const hidden: THREE.Object3D[] = [];
+          for (const rig of chars.values()) { hidden.push(rig.group); rig.group.visible = false; }
+          for (const rig of staffRigs.values()) { hidden.push(rig.group); rig.group.visible = false; }
+          for (const mesh of particleRigs.values()) { hidden.push(mesh); mesh.visible = false; }
+          syncStall({ ...frame, level, serving: false, readyDishIds: [] });
+          const aspect = viewW / Math.max(1, viewH);
+          camera.aspect = 4 / 3;
+          camera.fov = 40;
+          camera.position.set(STALL_CX + 0.7, 2.45, 10.6);
+          camera.lookAt(STALL_CX, 1.55, -1.2);
+          camera.updateProjectionMatrix();
+          camera.updateMatrixWorld();
+          renderer.render(scene, camera);
+          const url = renderer.domElement.toDataURL("image/jpeg", 0.85);
+          for (const obj of hidden) obj.visible = true;
+          syncStall(frame);
+          camera.aspect = aspect;
+          camera.updateProjectionMatrix();
+          loop(performance.now(), loopGen, false, true);
+          return url;
+        } catch {
+          return null;
+        }
+      },
     };
     stageHandles.add(stageHandle);
 
@@ -3644,6 +3699,9 @@ export function Hd2dStage(props: {
       bloomPass?.dispose();
       composer?.dispose();
       renderer.dispose();
+      // 立刻釋放 WebGL context：預覽面板反覆開關若只等 GC，
+      // context 會累積到上限，瀏覽器強制回收主場景那個而當掉。
+      try { renderer.forceContextLoss(); } catch { /* 已遺失 */ }
       if (renderer.domElement.parentElement === host) {
         host.removeChild(renderer.domElement);
       }

@@ -44,8 +44,8 @@ export async function warmAssets(
       report();
     }
   };
-  // 小檔案為主（幀圖約 6KB），限制平行度避免 HTTP/2 連線壓力
-  await Promise.all(Array.from({ length: 8 }, () => worker()));
+  // 小檔案為主（幀圖約 6KB），提高平行度吃滿 HTTP/2 多工
+  await Promise.all(Array.from({ length: 32 }, () => worker()));
   report(true);
   onProgress(1);
 }

@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { OneScreen } from "./standalone";
+import { OneScreen } from "@hatch/space-sdk/client";
 import {
-  Armchair, BookOpen, CalendarCheck, Camera, Check, ChefHat, ChevronDown, ChevronUp, CircleUserRound, CodeXml, Coins, Copy, Dices, Download, Droplets, FastForward, Flame, Footprints, Gauge, Ghost, Hand, HandPlatter, Heart, History, House, LifeBuoy,
+  Armchair, BookOpen, Bug, CalendarCheck, Camera, Check, ChefHat, ChevronDown, ChevronUp, CircleUserRound, CodeXml, Coins, Copy, Dices, Download, Droplets, FastForward, Flame, Footprints, Gauge, Ghost, Hand, HandPlatter, Heart, History, House, LifeBuoy,
   KeyRound, Layers, Lock, LogOut, Medal, Megaphone, MessageCircle, Minus, Moon, Package, Palette, PersonStanding, Play, Plus, RotateCcw, Settings, Share2, ShieldCheck, ShoppingBag, Sparkles, Star, Store, Tag, Timer, Trash2, TrendingDown, TrendingUp, Trophy,
   Users, UtensilsCrossed, Volume2, VolumeX, Waves, X, Zap
 } from "lucide-react";
-import { actionFields } from "./standalone";
+import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
+import type { Actions } from "../../server/src/actions";
 import { api, type ApiResponse } from "./api";
 import { Scene, MoodFace, DishIcon, DecorArt, type NightScript, type SceneMode } from "./Scene";
 import stallBackImg from "./assets/scene/stall-back.webp";
@@ -35,12 +36,12 @@ import { sfx } from "./sfx";
 import { RankingPanel } from "./Ranking";
 import { FRONT_THEME_ART } from "./hd2d/types";
 import { warmAssets } from "./preload";
-import { captureStageFrame } from "./hd2d/Hd2dStage";
+import { captureStageFrame, captureStallPreview } from "./hd2d/Hd2dStage";
 import { shareStatsCard } from "./shareCard";
 import { readJson, readNumberMap, removeStorage, writeJson } from "./storage";
 import { formatCompact, formatNumber, todayLocal } from "./format";
 
-const FIELDS = actionFields<any>();
+const FIELDS = actionFields<typeof Actions>();
 
 // 宿主底部導覽列預留區（OneScreen 欄位下方）也鋪街道圖，
 // 場景延伸到畫面最底，不留一整條平黑空帶。
@@ -97,6 +98,39 @@ async function prepareCaptureImage(
   g.fillText(caption, 12, h + strip / 2, w - 24);
   const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
   return { base64: dataUrl.split(",")[1] ?? "", dataUrl, blackRatio };
+}
+
+/** 場景還沒就緒（未登入/載入中/讀檔失敗）時的擷取圖：以主視覺為底、
+ *  疊上目前狀態文字，讓每個狀況都拍得到一張可回報的圖，而不是拒絕擷取。 */
+async function composeStatusCapture(lines: string[]): Promise<string> {
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error("截圖產生失敗，再試一次"));
+    el.src = keyVisualImg;
+  });
+  const w = 960;
+  const h = 720;
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const g = canvas.getContext("2d");
+  if (!g) throw new Error("截圖產生失敗，再試一次");
+  const scale = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+  const dw = img.naturalWidth * scale;
+  const dh = img.naturalHeight * scale;
+  g.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
+  g.fillStyle = "rgba(20,18,28,0.78)";
+  g.fillRect(0, h - 300, w, 300);
+  g.fillStyle = "#e3c98f";
+  g.font = "900 40px \"PingFang TC\", \"Microsoft JhengHei\", sans-serif";
+  g.fillText("擷取回報（畫面狀態）", 36, h - 232);
+  g.fillStyle = "#f6ecd4";
+  g.font = "700 30px \"PingFang TC\", \"Microsoft JhengHei\", sans-serif";
+  lines.slice(0, 5).forEach((line, i) => {
+    g.fillText(line, 36, h - 176 + i * 42, w - 72);
+  });
+  return canvas.toDataURL("image/jpeg", 0.85);
 }
 
 function metricValue(data: GameData, metric: string): number {
@@ -567,10 +601,22 @@ export function App() {
   // 收合選單（音效/帳號/登入狀態/顯示偏好/快捷功能都收在這裡，不佔上方空間）
   const [menuOpen, setMenuOpen] = useState(false);
   const [showDiag, setShowDiag] = useState(false);
+  // 偵錯模式（齒輪選單切換，記住設定）：開啟才顯示擷取 icon 按鈕，
+  // 關閉完全隱藏——擷取是修 bug 用，不常駐擋畫面。
+  const [debugMode, setDebugMode] = useState(() => {
+    try { return localStorage.getItem("night-market-debug-mode") === "on"; } catch { return false; }
+  });
+  const toggleDebugMode = () => setDebugMode((v) => {
+    try { localStorage.setItem("night-market-debug-mode", v ? "off" : "on"); } catch { /* ignore */ }
+    if (v) setCaptureResult(null);
+    return !v;
+  });
   // 擷取回報：截圖＋診斷存到伺服器拿編號，把編號告訴白金之星就能讀回
   const [captureBusy, setCaptureBusy] = useState(false);
   const [captureResult, setCaptureResult] = useState<{
     code: string; thumb: string; verdict: string; analyzing: boolean;
+    local?: boolean;
+    statusImage?: boolean;
   } | null>(null);
   const [, setDiagTick] = useState(0);
   useEffect(() => {
@@ -1280,6 +1326,70 @@ export function App() {
     return () => window.removeEventListener("beforeunload", warn);
   }, [phase]);
 
+  const captureForReport = async () => {
+    if (captureBusy) return;
+    setCaptureBusy(true);
+    try {
+      const stageRaw = captureStageFrame();
+      const raw = stageRaw ?? await composeStatusCapture([
+        !session ? "狀態：未登入（登入畫面）"
+          : game.isPending ? "狀態：載入中（讀檔/素材）"
+          : game.error ? "狀態：攤位載入失敗"
+          : "狀態：場景尚未就緒",
+        `階段 ${phase}・分頁 ${tab}・開場 ${boot} ${Math.round(bootProgress)}%`,
+        currentFlip ? `翻牌中：${currentFlip.reason}` : "翻牌：無",
+        `畫面 ${window.innerWidth}x${window.innerHeight}・${new Date().toLocaleString("zh-TW", { hour12: false })}`,
+      ]);
+      const hd = ((window as unknown as { __hdDiag?: Record<string, unknown> }).__hdDiag ?? {});
+      const now = new Date();
+      const caption = `擷取 ${now.toLocaleString("zh-TW", { hour12: false })}`
+        + `・heartbeat ${String(hd.heartbeatFrames ?? "-")}`
+        + `・客人 ${String(hd.customers ?? "-")} 人物 ${String(hd.charVisible ?? "-")}/${String(hd.charRigs ?? "-")}`
+        + `・員工 ${String(hd.staffVisible ?? "-")}/${String(hd.staffRigs ?? "-")}`;
+      const prepared = await prepareCaptureImage(raw, caption);
+      if (!prepared.base64) throw new Error("截圖產生失敗，再試一次");
+      if (!auth) {
+        // 未登入沒有帳號可存編號：本機截圖直接給下載，圖上已有狀態診斷
+        setCaptureResult({
+          code: "", thumb: prepared.dataUrl, verdict: "", analyzing: false,
+          local: true, statusImage: !stageRaw,
+        });
+        return;
+      }
+      const diagJson = JSON.stringify({
+        capturedAt: now.toISOString(),
+        phase, tab, boot,
+        flip: currentFlip?.reason ?? null,
+        menuOpen, showOnboarding, showNightTip,
+        stallName: data?.state.stallName ?? "",
+        night: data ? data.state.nightCount + 1 : null,
+        viewport: `${window.innerWidth}x${window.innerHeight}`,
+        dpr: window.devicePixelRatio,
+        userAgent: navigator.userAgent,
+        captureBlackRatio: prepared.blackRatio,
+        stageFrame: !!stageRaw,
+        hdDiag: hd,
+      });
+      const res = await api.submitDiagCapture({
+        ...auth, imageBase64: prepared.base64, diagJson,
+      });
+      if (!res.ok) throw new Error(res.message || "擷取失敗，再試一次");
+      setMenuOpen(false);
+      setCaptureResult({ code: res.code, thumb: prepared.dataUrl, verdict: "", analyzing: true, statusImage: !stageRaw });
+      // 背景判讀截圖裡人物是否可見，結果存回同一編號；失敗不影響編號回報
+      void api.analyzeDiagCapture({ ...auth, code: res.code, imageBase64: prepared.base64 })
+        .then((r) => setCaptureResult((cur) => (cur && cur.code === res.code
+          ? { ...cur, analyzing: false, verdict: r.ok ? r.summary : "" } : cur)))
+        .catch(() => setCaptureResult((cur) => (cur && cur.code === res.code
+          ? { ...cur, analyzing: false } : cur)));
+    } catch (e) {
+      setToast(e instanceof Error ? e.message : "擷取失敗，再試一次");
+    } finally {
+      setCaptureBusy(false);
+    }
+  };
+
+
   const bootOverlay = boot !== "done" ? (
     <BootLoading
       progress={boot === "fading" ? 100 : bootProgress}
@@ -1288,18 +1398,113 @@ export function App() {
     />
   ) : null;
 
+  // 擷取回報層：固定在最上層（高於面板/翻牌/事件/結算/新手引導/
+  // 載入遮罩），任何狀況都點得到、拍得到；結果編號與提示也同層，
+  // 翻牌中擷取不會被翻牌遮罩蓋住看不到編號。位置固定在老闆卡
+  // 下方右側（手機電腦一致），不擋底部補給/叫賣與卡片選擇。
+  const captureLayer = (
+    <>
+      {debugMode && (
+      <button type="button" disabled={captureBusy}
+        aria-label={captureBusy ? "擷取中" : "擷取畫面回報問題，截圖加診斷一起存起來拿編號給白金之星"}
+        title="擷取畫面回報（截圖＋診斷）"
+        onClick={() => void captureForReport()}
+        className="pixel-btn fixed right-2 z-[500] flex h-12 w-12 items-center justify-center rounded-full bg-[var(--surface)]/95 text-[var(--text)] backdrop-blur-[2px] disabled:opacity-50"
+        style={{
+          top: "calc(var(--header-height, 0px) + var(--twsa-safe-area-inset-top, 0px) + var(--hud-bottom, 120px) + 8px)",
+          borderRadius: 999,
+        }}>
+        <Camera size={20} className={captureBusy ? "animate-pulse" : undefined} aria-hidden="true" />
+      </button>
+      )}
+
+      {captureResult && (
+        <div role="status" aria-label={captureResult.local ? "擷取完成，本機截圖可下載" : `擷取完成，編號 ${captureResult.code}`}
+          className="anim-pop-in pixel-panel fixed left-1/2 z-[490] max-h-[calc(100dvh-120px)] w-[min(340px,92vw)] -translate-x-1/2 overflow-y-auto bg-[var(--bg-deep)]/98 p-3 bottom-[calc(max(var(--bottom-padding,0px),var(--twsa-safe-area-inset-bottom,0px))+96px)] sm:bottom-[calc(max(var(--bottom-padding,0px),var(--twsa-safe-area-inset-bottom,0px))+24px)]">
+          <div className="flex items-start justify-between gap-2">
+            <p className="flex items-center gap-1.5 font-black">
+              <Camera size={16} className="text-[var(--mint)]" aria-hidden="true" />
+              {captureResult.statusImage ? "已擷取（狀態回報圖）" : "已擷取"}
+            </p>
+            <button type="button" onClick={() => setCaptureResult(null)}
+              aria-label="關閉擷取結果"
+              className="pixel-btn flex h-9 w-9 shrink-0 items-center justify-center bg-[var(--surface)]">
+              <X size={15} aria-hidden="true" />
+            </button>
+          </div>
+          <img src={captureResult.thumb}
+            alt={captureResult.statusImage ? "狀態回報圖（非實際畫面截圖，場景尚未就緒時以主視覺加狀態文字產生）" : "剛擷取的場景截圖"}
+            className="mt-2 max-h-[36dvh] w-full border-2 border-[#211e29] object-cover object-top" style={{ borderRadius: 8 }} />
+          {captureResult.local ? (
+            <>
+              <p className="mt-2 text-[13px] font-bold leading-snug text-[var(--dim)]">
+                未登入先存本機狀態回報圖（非實際畫面截圖，圖上已有狀態診斷），下載後傳給白金之星即可；登入後擷取會直接拿編號。
+              </p>
+              <a href={captureResult.thumb} download="night-market-capture.jpg"
+                aria-label="下載這張擷取截圖"
+                className="pixel-btn mt-1.5 flex min-h-[44px] items-center justify-center gap-1.5 bg-[var(--accent)] px-3 py-2 font-black text-[var(--on-accent)]">
+                <Camera size={15} aria-hidden="true" /> 下載截圖
+              </a>
+            </>
+          ) : (
+          <>
+          <p className="mt-2 text-[13px] font-bold leading-snug text-[var(--dim)]">
+            把編號告訴白金之星，就能讀這張截圖與診斷：
+          </p>
+          <div className="mt-1.5 flex items-center gap-2">
+            <span className="pixel-chip flex-1 bg-black/40 px-3 py-2 text-center text-[22px] font-black tracking-[0.2em] text-[var(--accent)]">
+              {captureResult.code}
+            </span>
+            <button type="button"
+              aria-label={`複製擷取編號 ${captureResult.code}`}
+              onClick={() => {
+                void navigator.clipboard?.writeText(captureResult.code)
+                  .then(() => setToast(`編號 ${captureResult.code} 已複製`))
+                  .catch(() => setToast(`編號是 ${captureResult.code}`));
+              }}
+              className="pixel-btn flex min-h-[44px] items-center gap-1 bg-[var(--surface)] px-3 py-2 font-black">
+              <Copy size={15} aria-hidden="true" /> 複製
+            </button>
+          </div>
+          </>
+          )}
+          {(captureResult.analyzing || captureResult.verdict) && (
+            <p className="mt-2 text-[12px] font-bold leading-snug text-[var(--dim)]">
+              {captureResult.analyzing ? "正在判讀截圖裡人物是否可見…" : `判讀：${captureResult.verdict}`}
+            </p>
+          )}
+        </div>
+      )}
+
+      {toast && (
+        <div
+          role="status"
+          className="pixel-chip pointer-events-none fixed left-1/2 top-[166px] z-[480] max-w-[92%] -translate-x-1/2 bg-[var(--accent)] px-4 py-2.5 text-center font-black text-[var(--on-accent)] sm:top-[100px] lg:top-[54px]"
+        >
+          {toast}
+        </div>
+      )}
+    </>
+  );
+
   if (!session) {
     return (
       <>
         <LoginScreen onLogin={(next) => { setSession(next); resetPrepSettings(); setTab("stall"); setPhase("prep"); setSettlement(null); setScript(null); setSessionKey((k) => k + 1); }} />
         {bootOverlay}
+        {captureLayer}
       </>
     );
   }
   if (game.isPending) {
     // 開場 loading 期間進度條即真實進度；登入後讀檔也用同一畫面
-    return bootOverlay ?? (
-      <BootLoading progress={100} fading={false} tonightLabel="" />
+    return (
+      <>
+        {bootOverlay ?? (
+          <BootLoading progress={100} fading={false} tonightLabel="" />
+        )}
+        {captureLayer}
+      </>
     );
   }
   if (game.error || !data) {
@@ -1337,6 +1542,7 @@ export function App() {
         </button>
       </div>
       {bootOverlay}
+      {captureLayer}
       </>
     );
   }
@@ -1425,50 +1631,6 @@ export function App() {
     setTacticStaminaGain((g) => g + 10);
     setBoosts({ supply: 15, cooldown: 45 });
     setToast("補給！全員體力 +10・速度 +200%");
-  };
-
-  const captureForReport = async () => {
-    if (captureBusy || !auth) return;
-    setCaptureBusy(true);
-    try {
-      const raw = captureStageFrame();
-      if (!raw) throw new Error("場景還沒就緒，等一下再擷取");
-      const hd = ((window as unknown as { __hdDiag?: Record<string, unknown> }).__hdDiag ?? {});
-      const now = new Date();
-      const caption = `擷取 ${now.toLocaleString("zh-TW", { hour12: false })}`
-        + `・heartbeat ${String(hd.heartbeatFrames ?? "-")}`
-        + `・客人 ${String(hd.customers ?? "-")} 人物 ${String(hd.charVisible ?? "-")}/${String(hd.charRigs ?? "-")}`
-        + `・員工 ${String(hd.staffVisible ?? "-")}/${String(hd.staffRigs ?? "-")}`;
-      const prepared = await prepareCaptureImage(raw, caption);
-      if (!prepared.base64) throw new Error("截圖產生失敗，再試一次");
-      const diagJson = JSON.stringify({
-        capturedAt: now.toISOString(),
-        phase, tab,
-        stallName: s.stallName,
-        night: s.nightCount + 1,
-        viewport: `${window.innerWidth}x${window.innerHeight}`,
-        dpr: window.devicePixelRatio,
-        userAgent: navigator.userAgent,
-        captureBlackRatio: prepared.blackRatio,
-        hdDiag: hd,
-      });
-      const res = await api.submitDiagCapture({
-        ...auth, imageBase64: prepared.base64, diagJson,
-      });
-      if (!res.ok) throw new Error(res.message || "擷取失敗，再試一次");
-      setMenuOpen(false);
-      setCaptureResult({ code: res.code, thumb: prepared.dataUrl, verdict: "", analyzing: true });
-      // 背景判讀截圖裡人物是否可見，結果存回同一編號；失敗不影響編號回報
-      void api.analyzeDiagCapture({ ...auth, code: res.code, imageBase64: prepared.base64 })
-        .then((r) => setCaptureResult((cur) => (cur && cur.code === res.code
-          ? { ...cur, analyzing: false, verdict: r.ok ? r.summary : "" } : cur)))
-        .catch(() => setCaptureResult((cur) => (cur && cur.code === res.code
-          ? { ...cur, analyzing: false } : cur)));
-    } catch (e) {
-      setToast(e instanceof Error ? e.message : "擷取失敗，再試一次");
-    } finally {
-      setCaptureBusy(false);
-    }
   };
 
   return (
@@ -1576,6 +1738,7 @@ export function App() {
             onFlipTrigger={queueFlip}
             onSfx={(kind) => { if (kind === "order") sfx.order(); else sfx.soldOut(); }}
             qualityMode={qualityMode}
+            paused={tab === "growth"}
           />
         </div>
 
@@ -1601,12 +1764,14 @@ export function App() {
               >
                 {/* 頭像框不變、人物裁切放大：臉佔滿框框，身分證大頭照佔比 */}
                 <img src={staffIdleSrc(s.avatarStaffId ?? "owner")} alt="" draggable={false}
-                  className="absolute"
+                  className="absolute object-cover"
                   style={{
-                                        // 明確寬高＋解除 max-width：避免寬度被框寬限制後
-                    // object-contain 留白，人物縮在框底（身分證大頭照比例，
-                    // 頭頂近框頂、頭佔框高約八成）
-                    height: "230%", width: "216%", maxWidth: "none",
+                    // 等比例裁切置中（E4KAY6 大頭貼被拉長）：員工圖固定
+                    // 360×288，只定高度、寬度依原圖寬高比推得，不可另定
+                    // 寬度百分比，否則人物縱向拉長。身分證大頭照比例：
+                    // 頭頂近框頂、頭佔框高約八成。
+                    height: "230%", width: "auto", aspectRatio: "360 / 288",
+                    maxWidth: "none",
                     left: "50%", top: "-9%",
                     transform: "translateX(-50%)",
                   }} />
@@ -1879,6 +2044,13 @@ export function App() {
                 </span>
               </div>
 
+              <button type="button" aria-pressed={debugMode}
+                aria-label={debugMode ? "關閉偵錯模式，隱藏擷取按鈕" : "開啟偵錯模式，顯示擷取按鈕（修 bug 用）"}
+                onClick={toggleDebugMode}
+                className="pixel-btn mt-2 flex w-full items-center justify-between gap-1 bg-[var(--surface)] px-2.5 py-2 font-black">
+                <span className="flex items-center gap-1.5"><Bug size={16} aria-hidden="true" /> 偵錯模式</span>
+                <span className={debugMode ? "text-[var(--mint)]" : "text-[var(--dim)]"}>{debugMode ? "開（擷取鈕顯示中）" : "關"}</span>
+              </button>
               <button type="button" aria-pressed={showDiag}
                 aria-label={showDiag ? "隱藏顯示診斷" : "顯示顯示診斷（人物不見時截圖給開發者）"}
                 onClick={() => setShowDiag((v) => !v)}
@@ -1893,6 +2065,7 @@ export function App() {
                     null, 1)}
                 </pre>
               )}
+              {debugMode && (
               <button type="button" disabled={captureBusy}
                 aria-label="擷取畫面回報問題，截圖加診斷一起存起來拿編號"
                 onClick={() => void captureForReport()}
@@ -1900,6 +2073,7 @@ export function App() {
                 <span className="flex items-center gap-1.5"><Camera size={16} aria-hidden="true" /> 擷取畫面回報</span>
                 <span className="text-[12px] text-[var(--dim)]">{captureBusy ? "擷取中…" : "拿編號給白金之星"}</span>
               </button>
+              )}
 
               <p className="mt-2 flex items-start gap-1.5 text-[12px] font-bold leading-snug text-[var(--dim)]">
                 <Coins size={15} className="mt-0.5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
@@ -2175,13 +2349,13 @@ export function App() {
                 onPointerCancel={() => { shoutHoldRef.current = false; setShoutHolding(false); }}
                 onPointerLeave={() => { shoutHoldRef.current = false; setShoutHolding(false); }}
                 onContextMenu={(e) => e.preventDefault()}
-                className={`pixel-btn relative order-2 min-h-[64px] flex-1 touch-none select-none px-3 py-1.5 font-black leading-tight sm:hidden ${
+                className={`pixel-btn relative order-2 min-h-[64px] min-w-0 flex-1 touch-none select-none px-2 py-1.5 font-black leading-tight sm:min-h-[60px] sm:px-3 ${
                   shoutEnergy >= 90 ? "anim-tactic-ready bg-[var(--vermillion)] text-white"
                   : shoutHolding ? "bg-[var(--surface-2)]"
                   : "bg-[var(--surface)]"}`}>
-                <span className="flex items-center justify-center gap-2">
-                  <Megaphone size={20} aria-hidden="true" />
-                  <span className="text-[15px]">叫賣</span>
+                <span className="flex items-center justify-center gap-1.5 whitespace-nowrap sm:gap-2">
+                  <Megaphone size={20} className="shrink-0" aria-hidden="true" />
+                  <span className="text-[15px]">按住叫賣</span>
                   <span className="text-[11px] tabular-nums opacity-85">{Math.round(shoutEnergy)}%</span>
                 </span>
                 <span className="mt-1.5 block h-2 overflow-hidden border border-[#211e29] bg-black/25" style={{ borderRadius: 3 }} aria-hidden="true">
@@ -2199,19 +2373,19 @@ export function App() {
                     : `補給冷卻中，${Math.ceil(boosts.cooldown)} 秒後可再用`}
                 title="補給：全員體力 +10・速度 +200% 15 秒・花 50 元・冷卻 45 秒"
                 onClick={useSupply}
-                className={`pixel-btn relative order-1 min-h-[64px] flex-1 px-3 py-1.5 font-black leading-tight sm:min-h-[60px] ${
+                className={`pixel-btn relative order-1 min-h-[64px] min-w-0 flex-1 px-2 py-1.5 font-black leading-tight sm:min-h-[60px] sm:px-3 ${
                   boosts.supply > 0 ? "bg-[var(--mint)] text-[#1d2b24]"
                   : supplyReady ? "anim-tactic-ready bg-[var(--accent)] text-[var(--on-accent)]"
                   : "bg-[var(--surface)] text-[var(--dim)]"}`}>
                 {/* 補給內容簡化（2026-12-29）：只留名稱＋花費/狀態，
                     效果說明在 aria-label 與教學 */}
-                <span className="flex items-center justify-center gap-2">
-                  <Package size={20} aria-hidden="true" />
+                <span className="flex items-center justify-center gap-1.5 whitespace-nowrap sm:gap-2">
+                  <Package size={20} className="shrink-0" aria-hidden="true" />
                   <span className="text-[16px]">補給</span>
                   {boosts.supply > 0 ? (
-                    <span className="text-[14px] tabular-nums">加速中 {Math.ceil(boosts.supply)}s</span>
+                    <span className="text-[13px] tabular-nums sm:text-[14px]">加速中 {Math.ceil(boosts.supply)}s</span>
                   ) : !supplyReady ? (
-                    <span className="text-[14px] tabular-nums">冷卻 {Math.ceil(boosts.cooldown)}s</span>
+                    <span className="text-[13px] tabular-nums sm:text-[14px]">冷卻 {Math.ceil(boosts.cooldown)}s</span>
                   ) : (
                     <span className="flex items-center gap-0.5 text-[13px] tabular-nums opacity-85">
                       <Coins size={13} aria-hidden="true" />50
@@ -2569,15 +2743,17 @@ export function App() {
 
       {/* 翻牌：達成條件觸發，三張全翻開讓玩家自選一張 */}
       {phase === "serving" && currentFlip && (
-        <div className="absolute inset-0 z-[205] flex flex-col overflow-y-auto bg-[#1c1a23]/70 p-2 sm:p-3" role="dialog" aria-modal="true" aria-label="翻牌時刻">
-          <div className="anim-pop-in m-auto w-full max-w-xl px-1 py-2">
+        <div className="absolute inset-0 z-[205] overflow-y-auto bg-[#1c1a23]/88" role="dialog" aria-modal="true" aria-label="翻牌時刻">
+          {/* 手機底部預留補給/叫賣操作列高度（128px）：卡片與效果
+              chips 永遠排在操作列上方，不重疊、不截斷 */}
+          <div className="anim-pop-in mx-auto flex min-h-full w-full max-w-xl flex-col justify-center px-2 py-3 pb-[140px] sm:px-3 sm:pb-3">
             <div className="text-center">
               <p className="pixel-chip inline-flex items-center gap-1.5 bg-[var(--accent)] px-2.5 py-1 text-[13px] font-black text-[var(--on-accent)]">
                 <Layers size={15} /> 翻牌時刻！
               </p>
-              <h2 className="pixel-title mt-2.5 text-2xl text-[var(--accent)] sm:text-3xl">{currentFlip.reason}</h2>
+              <h2 className="pixel-title mt-2 text-[22px] leading-tight text-[var(--accent)] sm:mt-2.5 sm:text-3xl">{currentFlip.reason}</h2>
             </div>
-            <div className="mt-4 grid grid-cols-3 items-stretch gap-2 sm:gap-4" role="group" aria-label="三張牌全開，選一張">
+            <div className="mt-3 grid grid-cols-3 items-stretch gap-2 px-1 sm:mt-4 sm:gap-4" role="group" aria-label="三張牌全開，選一張">
               {currentFlip.cards.map((card, i) => (
                 <FlipCardView
                   key={card.id}
@@ -2727,68 +2903,9 @@ export function App() {
         </div>
       )}
 
-      {/* 擷取回報小鈕：人物不見/畫面異常時一按，截圖＋診斷存到伺服器拿編號 */}
-      <button type="button" disabled={captureBusy}
-        aria-label="擷取畫面回報問題，截圖加診斷一起存起來拿編號給白金之星"
-        title="擷取畫面回報（截圖＋診斷）"
-        onClick={() => void captureForReport()}
-        className="pixel-btn absolute right-2 z-[138] flex min-h-[44px] items-center gap-1.5 rounded-full bg-[var(--surface)]/92 px-3 py-2 text-[13px] font-black text-[var(--text)] backdrop-blur-[2px] disabled:opacity-50"
-        style={{ top: "calc(var(--hud-bottom, 120px) + 8px)", borderRadius: 999 }}>
-        <Camera size={16} aria-hidden="true" />
-        {captureBusy ? "擷取中…" : "擷取"}
-      </button>
-
-      {captureResult && (
-        <div role="status" aria-label={`擷取完成，編號 ${captureResult.code}`}
-          className="anim-pop-in pixel-panel absolute bottom-24 left-1/2 z-[180] max-h-[calc(100dvh-120px)] w-[min(340px,92vw)] -translate-x-1/2 overflow-y-auto bg-[var(--bg-deep)]/98 p-3 sm:bottom-6">
-          <div className="flex items-start justify-between gap-2">
-            <p className="flex items-center gap-1.5 font-black">
-              <Camera size={16} className="text-[var(--mint)]" aria-hidden="true" /> 已擷取
-            </p>
-            <button type="button" onClick={() => setCaptureResult(null)}
-              aria-label="關閉擷取結果"
-              className="pixel-btn flex h-9 w-9 shrink-0 items-center justify-center bg-[var(--surface)]">
-              <X size={15} aria-hidden="true" />
-            </button>
-          </div>
-          <img src={captureResult.thumb} alt="剛擷取的場景截圖"
-            className="mt-2 max-h-[36dvh] w-full border-2 border-[#211e29] object-cover object-top" style={{ borderRadius: 8 }} />
-          <p className="mt-2 text-[13px] font-bold leading-snug text-[var(--dim)]">
-            把編號告訴白金之星，就能讀這張截圖與診斷：
-          </p>
-          <div className="mt-1.5 flex items-center gap-2">
-            <span className="pixel-chip flex-1 bg-black/40 px-3 py-2 text-center text-[22px] font-black tracking-[0.2em] text-[var(--accent)]">
-              {captureResult.code}
-            </span>
-            <button type="button"
-              aria-label={`複製擷取編號 ${captureResult.code}`}
-              onClick={() => {
-                void navigator.clipboard?.writeText(captureResult.code)
-                  .then(() => setToast(`編號 ${captureResult.code} 已複製`))
-                  .catch(() => setToast(`編號是 ${captureResult.code}`));
-              }}
-              className="pixel-btn flex min-h-[44px] items-center gap-1 bg-[var(--surface)] px-3 py-2 font-black">
-              <Copy size={15} aria-hidden="true" /> 複製
-            </button>
-          </div>
-          {(captureResult.analyzing || captureResult.verdict) && (
-            <p className="mt-2 text-[12px] font-bold leading-snug text-[var(--dim)]">
-              {captureResult.analyzing ? "正在判讀截圖裡人物是否可見…" : `判讀：${captureResult.verdict}`}
-            </p>
-          )}
-        </div>
-      )}
-
-      {toast && (
-        <div
-          role="status"
-          className="pixel-chip pointer-events-none fixed left-1/2 top-[166px] z-[210] max-w-[92%] -translate-x-1/2 bg-[var(--accent)] px-4 py-2.5 text-center font-black text-[var(--on-accent)] sm:top-[100px] lg:top-[54px]"
-        >
-          {toast}
-        </div>
-      )}
     </OneScreen>
     {bootOverlay}
+    {captureLayer}
     </>
   );
 }
@@ -3287,7 +3404,7 @@ const FLIP_ART: Record<string, string> = {
 function FlipArt({ id }: { id: string }) {
   return (
     <img src={FLIP_ART[id] ?? flipCrowdImg} alt="" draggable={false}
-      className="h-[92px] w-full shrink-0 object-cover object-[50%_38%] sm:h-[148px]"
+      className="h-[78px] w-full shrink-0 object-cover object-[50%_38%] sm:h-[148px]"
       style={{ borderRadius: 10, border: "2px solid rgba(0,0,0,.35)" }} aria-hidden="true" />
   );
 }
@@ -3312,12 +3429,11 @@ function FlipCardView({ card, selected, dimmed, guard, delay, onPick }: {
   delay: number;
   onPick: () => void;
 }) {
-  // 三張依序翻開（delay 錯開），全開後玩家自選，不再盲抽
-  const [open, setOpen] = useState(false);
-  useEffect(() => {
-    const t = setTimeout(() => setOpen(true), 60 + delay);
-    return () => clearTimeout(t);
-  }, [delay]);
+  // 三張依序翻入（delay 錯開），全開後玩家自選，不再盲抽。
+  // 卡面用正常流版面（不用絕對定位 3D 雙面）：iPhone Safari 上
+  // preserve-3d + absolute inset-0 的卡面高度會塌成只包住插圖，
+  // 標題與效果 chips 落在框外（G4PG7J）。正常流讓框框範圍
+  // 永遠正確包住插圖＋標題＋chips。
   return (
     <button
       type="button"
@@ -3325,56 +3441,31 @@ function FlipCardView({ card, selected, dimmed, guard, delay, onPick }: {
       disabled={selected || dimmed || !!guard}
       aria-label={selected ? `已選擇${card.title}：${card.desc}` : `選擇${card.title}：${card.desc}`}
       aria-pressed={selected}
-      className={`relative min-h-[258px] transition-transform duration-200 motion-reduce:transition-none sm:min-h-[308px] ${
-        dimmed ? "opacity-45" : ""
-      } ${selected ? "scale-[1.04]" : "active:scale-[0.97]"}`}
-      style={{ perspective: 700 }}
+      className={`anim-flip-in pixel-panel relative flex min-h-[216px] w-full flex-col items-center justify-start gap-1.5 px-1.5 pb-2 pt-1.5 text-center transition-transform duration-200 motion-reduce:transition-none sm:min-h-[308px] sm:px-2 sm:pb-2.5 sm:pt-2 ${
+        selected ? "bg-[#57492a]" : "bg-[var(--surface)]"
+      } ${dimmed ? "opacity-45" : ""} ${selected ? "scale-[1.04]" : "active:scale-[0.97]"}`}
+      style={{
+        animationDelay: `${delay}ms`,
+        ...(selected ? { borderColor: "var(--accent)" } : {}),
+      }}
     >
-      <span
-        className="absolute inset-0 block transition-transform duration-500 motion-reduce:transition-none"
-        style={{
-          transformStyle: "preserve-3d",
-          transform: open ? "rotateY(180deg)" : "rotateY(0deg)",
-        }}
-      >
-        {/* 牌背（翻開前一瞬） */}
-        <span
-          className="pixel-panel absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#4a4452]"
-          style={{ backfaceVisibility: "hidden" }}
-        >
-          <span className="pixel-title text-4xl text-[var(--accent)]">？</span>
-          <span className="pixel-dither absolute inset-2 border-2 border-dashed border-[var(--accent)]/50" style={{ borderRadius: 8 }} aria-hidden="true" />
+      {selected && (
+        <span className="absolute -right-2 -top-2 z-10 flex h-7 w-7 items-center justify-center rounded-full border-2 border-[#211e29] bg-[var(--accent)] text-[var(--on-accent)]" aria-hidden="true">
+          <Check size={16} strokeWidth={3.5} />
         </span>
-        {/* 牌面 */}
-        <span
-          className={`pixel-panel absolute inset-0 flex flex-col items-center justify-start gap-1.5 px-2 pb-2.5 pt-2 text-center ${
-            selected ? "bg-[#57492a]" : "bg-[var(--surface)]"
-          }`}
-          style={{
-            backfaceVisibility: "hidden",
-            transform: "rotateY(180deg)",
-            ...(selected ? { borderColor: "var(--accent)" } : {}),
-          }}
-        >
-          {selected && (
-            <span className="absolute -right-2 -top-2 z-10 flex h-7 w-7 items-center justify-center rounded-full border-2 border-[#211e29] bg-[var(--accent)] text-[var(--on-accent)]" aria-hidden="true">
-              <Check size={16} strokeWidth={3.5} />
-            </span>
-          )}
-          <FlipArt id={card.id} />
-          <span className="pixel-title text-xl text-[var(--accent)] sm:text-lg">{card.title}</span>
-          {/* 只顯示增減：圖示＋數字，綠漲紅跌，不寫長句 */}
-          <span className="mt-0.5 flex flex-wrap justify-center gap-1.5">
-            {flipEffects(card).map((e) => (
-              <span key={e.label} title={e.label}
-                className={`pixel-chip flex items-center gap-1 px-1.5 py-0.5 text-[14px] font-black tabular-nums sm:px-2 sm:py-1 sm:text-[15px] ${
-                  e.good ? "bg-[#2e4a3e] text-[#a8d8bf]" : "bg-[#54383a] text-[#eec0b4]"
-                }`}>
-                <e.icon size={16} aria-hidden="true" />{e.value}
-              </span>
-            ))}
+      )}
+      <FlipArt id={card.id} />
+      <span className="pixel-title text-[17px] leading-tight text-[var(--accent)] sm:text-lg">{card.title}</span>
+      {/* 只顯示增減：圖示＋數字，綠漲紅跌，不寫長句 */}
+      <span className="mt-0.5 flex max-w-full flex-wrap justify-center gap-1 sm:gap-1.5">
+        {flipEffects(card).map((e) => (
+          <span key={e.label} title={e.label}
+            className={`pixel-chip flex shrink-0 items-center gap-1 whitespace-nowrap px-1.5 py-0.5 text-[13px] font-black tabular-nums sm:px-2 sm:py-1 sm:text-[15px] ${
+              e.good ? "bg-[#2e4a3e] text-[#a8d8bf]" : "bg-[#54383a] text-[#eec0b4]"
+            }`}>
+            <e.icon size={16} className="h-[14px] w-[14px] shrink-0 sm:h-4 sm:w-4" aria-hidden="true" />{e.value}
           </span>
-        </span>
+        ))}
       </span>
     </button>
   );
@@ -5052,6 +5143,23 @@ function GrowthPanel(props: {
   const [previewLevel, setPreviewLevel] = useState(
     () => Math.min(4, data.state.stallLevel + 1),
   );
+  // 預覽圖由主場景同一個 renderer 離屏渲染成靜態圖（不建第二個
+  // WebGL context，雙開在內顯上會把瀏覽器打崩）；面板開啟時主
+  // 迴圈已暫停，這裡只在切等級時截一張。
+  const [previewImg, setPreviewImg] = useState<string | null>(null);
+  useEffect(() => {
+    setPreviewImg(null);
+    let tries = 0;
+    let timer = 0;
+    const grab = () => {
+      const url = captureStallPreview(previewLevel);
+      if (url) { setPreviewImg(url); return; }
+      tries += 1;
+      if (tries < 6) timer = window.setTimeout(grab, 350);
+    };
+    grab();
+    return () => window.clearTimeout(timer);
+  }, [previewLevel]);
   const rename = useMutation({
     mutationFn: (n: string) => api.renameStall({ ...props.auth, name: n }),
     onSuccess: () => { props.setToast("招牌換好了！"); props.onRenamed(); },
@@ -5140,34 +5248,9 @@ function GrowthPanel(props: {
               {/* 即時 3D 預覽：與場景同一套 Hd2dStage 渲染，
                   預覽等級的外觀就是擴建後實際看到的樣子 */}
               <div className="pointer-events-none aspect-[4/3] w-full" aria-hidden="true">
-                <Scene
-                  stallName={s.stallName}
-                  level={previewLevel}
-                  reputation={s.reputation}
-                  decor={s.decor}
-                  frontTheme={s.frontTheme}
-                  decorColors={s.decorColors ?? {}}
-                  staffMembers={[{ id: "owner", role: "cook", stamina: 100 }]}
-                  menu={data.catalog.menu.filter((m) => s.menu.includes(m.id))
-                    .map((m) => ({ id: m.id, name: m.name, price: m.price }))}
-                  mode="ambient"
-                  sessionKey={previewLevel}
-                  focus="balanced"
-                  pricePct={0}
-                  prepPortions={0}
-                  prepByDish={{}}
-                  script={null}
-                  eventId=""
-                  speed={1}
-                  skipSignal={0}
-                  shoutSignal={0}
-                  cardSpeedMult={1}
-                  prepBonus={0}
-                  onDilemmaReady={() => {}}
-                  onDone={() => {}}
-                  onShoutResult={() => {}}
-                  onFlipTrigger={() => {}}
-                />
+                {previewImg
+                  ? <img src={previewImg} alt="" className="h-full w-full object-cover" />
+                  : <div className="flex h-full w-full items-center justify-center text-[13px] font-black text-[var(--dim)]">預覽產生中…</div>}
               </div>
               <span className={`pixel-chip absolute left-2 top-2 px-2 py-0.5 text-[12px] font-black ${
                 previewLevel === s.stallLevel

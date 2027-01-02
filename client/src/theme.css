@@ -1,4 +1,4 @@
-@import "tailwindcss" source(".");
+@import "tailwindcss";
 @import "tailwindcss-safe-area";
 
 @theme {
@@ -42,29 +42,6 @@
   --space-muted: var(--dim);
   --space-border: var(--border);
   --space-accent: var(--accent);
-}
-
-html, body, [data-generated-space-root], .hatch-space-root {
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-}
-
-.hatch-space-root {
-  height: 100dvh;
-}
-
-/* The standalone OneScreen and OneScreen.Fill wrappers are plain divs. */
-@layer base {
-  .hatch-space-root > div:first-child {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-  }
-
-  .hatch-space-root > div:first-child > .relative.min-h-0 {
-    flex: 1;
-  }
 }
 
 body {
@@ -153,6 +130,15 @@ button {
 }
 .anim-pop-in { animation: pop-in 0.32s steps(6, end) both; }
 
+/* 翻牌卡翻入：單面 rotateY（不用 preserve-3d 雙面絕對定位，
+   避免 iPhone Safari 卡面框塌陷只包住插圖） */
+@keyframes flip-in {
+  0% { transform: rotateY(88deg) scale(0.96); opacity: 0; }
+  60% { opacity: 1; }
+  100% { transform: rotateY(0deg) scale(1); opacity: 1; }
+}
+.anim-flip-in { animation: flip-in 0.45s ease both; }
+
 /* 開場主視覺 loading：緩慢推近，等待不呆板 */
 @keyframes key-visual-zoom {
   from { transform: scale(1.07); }
@@ -211,7 +197,7 @@ button {
 
 @media (prefers-reduced-motion: reduce) {
   .anim-bob, .anim-steam, .anim-bulb, .anim-coin, .anim-neon, .anim-rain,
-  .anim-bob-slow, .anim-bell, .anim-flag, .anim-pop-in, .anim-chat-bubble,
+  .anim-bob-slow, .anim-bell, .anim-flag, .anim-pop-in, .anim-flip-in, .anim-chat-bubble,
   .anim-tactic-ready, .anim-key-visual {
     animation: none;
   }
