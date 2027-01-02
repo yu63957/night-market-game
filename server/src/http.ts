@@ -7,7 +7,7 @@
 import { Database } from "bun:sqlite";
 import { drizzle } from "drizzle-orm/bun-sqlite";
 import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
-import { join, resolve, extname } from "node:path";
+import { join, resolve, extname, sep } from "node:path";
 import { Actions } from "./actions";
 import * as schema from "./schema";
 import type { Ctx } from "./sdk";
@@ -119,8 +119,10 @@ const server = Bun.serve({
 
     // static client (SPA fallback to index.html)
     const rel = path === "/" ? "index.html" : path.slice(1);
-    const filePath = join(CLIENT_DIST, rel);
-    if (filePath.startsWith(CLIENT_DIST) && existsSync(filePath)) {
+    // resolve() normalizes Windows backslashes; the sep check stops
+    // prefix tricks (client/dist-evil) and mixed-separator mismatches.
+    const filePath = resolve(CLIENT_DIST, rel);
+    if ((filePath === CLIENT_DIST || filePath.startsWith(CLIENT_DIST + sep)) && existsSync(filePath)) {
       return new Response(Bun.file(filePath), {
         headers: { "content-type": MIME[extname(filePath)] ?? "application/octet-stream" },
       });
@@ -134,3 +136,7 @@ const server = Bun.serve({
 });
 
 console.log(`老闆來一份 已啟動：http://localhost:${server.port}（資料庫：${DB_PATH}）`);
+console.log(`健康檢查：http://localhost:${server.port}/api/health`);
+if (!existsSync(join(CLIENT_DIST, "index.html"))) {
+  console.error("[警告] client/dist/index.html 不存在，首頁會是空白。請先執行 bun run build，或用 play.cmd / play.sh 一鍵啟動。");
+}
