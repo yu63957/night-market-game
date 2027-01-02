@@ -48,7 +48,7 @@ import badge21Img from "./assets/badges/badge-21-taichung.webp";
 import badge22Img from "./assets/badges/badge-22-taipei.webp";
 import { EVENT_ART } from "./eventArt";
 import {
-  ALL_FRAME_SRCS, ALL_STAFF_SRCS, EMOTES, GUEST_CARDS, RARITY_META,
+  ALL_SHEET_SRCS, EMOTES, GUEST_CARDS, RARITY_META, SpriteImg,
   guestPoseSrcs, staffIdleSrc, staffPoseSrcs, type PoseSrc,
   type CardRarity,
 } from "./Character";
@@ -822,8 +822,7 @@ export function App() {
     void kv.decode().catch(() => {});
     void warmAssets(
       [
-        ...ALL_FRAME_SRCS,
-        ...ALL_STAFF_SRCS,
+        ...ALL_SHEET_SRCS,
         bgStreetImg, stallBackImg, counterFrontImg,
         ...Object.values(EMOTES),
       ],
@@ -1724,13 +1723,13 @@ export function App() {
           onContextMenu={(e) => { if (phase === "serving" && u.shout) e.preventDefault(); }}
           className={`absolute inset-x-0 top-0 z-0 isolate ${tab === "stall" && phase === "serving" && u.shout ? "cursor-pointer touch-none select-none" : ""} ${
           tab === "stall" && phase === "prep"
-            ? (prepOpenMobile ? "h-[46%] sm:h-full" : "h-[calc(100%-62px)] sm:h-full")
+            ? (prepOpenMobile ? "h-[60%] sm:h-full" : "h-[calc(100%-56px)] sm:h-full")
           : tab === "stall" && phase === "serving"
             ? (u.shout
-              ? "h-[calc(100%-128px)] sm:h-full"
-              : "h-[calc(100%-58px)] sm:h-full")
+              ? "h-[calc(100%-116px)] sm:h-full"
+              : "h-[calc(100%-52px)] sm:h-full")
           : tab === "stall" && phase === "dilemma" ? "h-[calc(100%-58px)] sm:h-full"
-          : tab === "decor" ? "h-[56%] sm:h-full"
+          : tab === "decor" ? "h-[62%] sm:h-full"
           : "h-full"
         }`}>
           <Scene
@@ -1810,7 +1809,7 @@ export function App() {
             店名/Lv/營業額/評級/目標/更多＋主選單全收進同一塊，
             不再是散落的 chip；音效帳號等仍收在「更多」裡。 */}
         <div ref={hudCardRef} className="pointer-events-none absolute inset-x-0 top-0 z-[140] flex flex-wrap items-start gap-x-2 gap-y-1.5 px-2 pt-1.5 sm:pt-2 [&_a]:pointer-events-auto [&_button]:pointer-events-auto [&_input]:pointer-events-auto [&_summary]:pointer-events-auto">
-         <div className="pixel-panel pointer-events-auto relative flex w-[calc(100%-60px)] flex-col bg-[var(--bg-deep)]/92 px-2 py-1.5 backdrop-blur-[2px] sm:w-[400px] sm:px-2.5 sm:py-2">
+         <div className="pixel-panel pointer-events-auto relative flex w-[calc(100%-54px)] flex-col bg-[var(--bg-deep)]/92 px-2 py-1 backdrop-blur-[2px] sm:w-[400px] sm:px-2.5 sm:py-2">
           {/* 老闆卡：左照片｜中店名+資訊兩列｜右金額/口碑上下疊。
               直向堆疊（主列＋目標列），所有分頁常駐不被擠掉 */}
           <div className="flex w-full min-w-0 flex-nowrap items-stretch gap-2 overflow-hidden sm:gap-2.5">
@@ -1822,13 +1821,13 @@ export function App() {
               title="點小卡換頭像（已抽到的員工）"
               className="flex min-w-0 flex-1 items-center gap-2 text-left sm:gap-2.5">
               <span
-                className="relative block h-[46px] w-[46px] shrink-0 overflow-hidden border-2 border-[#211e29] sm:h-[64px] sm:w-[64px]"
+                className="relative block h-[40px] w-[40px] shrink-0 overflow-hidden border-2 border-[#14101f] sm:h-[64px] sm:w-[64px]"
                 style={{ borderRadius: 12, background: "radial-gradient(circle at 50% 38%, #f6e7c8 0%, #e8cf9f 58%, #cfa96f 100%)" }}
                 aria-hidden="true"
               >
                 {/* 頭像框不變、人物裁切放大：臉佔滿框框，身分證大頭照佔比 */}
-                <img src={staffIdleSrc(s.avatarStaffId ?? "owner")} alt="" draggable={false}
-                  className="absolute object-cover"
+                <SpriteImg sprite={staffIdleSrc(s.avatarStaffId ?? "owner")}
+                  className="absolute"
                   style={{
                     // 等比例裁切置中（E4KAY6 大頭貼被拉長）：員工圖固定
                     // 360×288，只定高度、寬度依原圖寬高比推得，不可另定
@@ -1894,7 +1893,7 @@ export function App() {
           </div>
           {/* 小卡第二列：今晚目標，所有分頁/階段常駐，老闆卡高度內容一致 */}
           {showGoal && (
-            <div className="mt-1 flex min-h-[22px] w-full items-center border-t border-white/10 pt-1 text-[11px] font-black tabular-nums sm:mt-1.5 sm:min-h-[27px] sm:pt-1.5 sm:text-[12px]">
+            <div className="mt-0.5 flex min-h-[20px] w-full items-center border-t border-[var(--wood)]/40 pt-0.5 text-[11px] font-black tabular-nums sm:mt-1.5 sm:min-h-[27px] sm:pt-1.5 sm:text-[12px]">
               <span className="flex min-w-0 flex-1 items-center overflow-hidden">
                 <GoalLine night={u.night} goal={goal} compact hud />
               </span>
@@ -1931,10 +1930,10 @@ export function App() {
             </div>
           )}
          </div>
-        <div className="ml-auto flex items-center gap-1.5">
+        <div className="ml-auto flex items-center gap-1.5 max-sm:w-full">
           {/* 主選單按鈕：不放「開攤」——右下「調整備料」就能叫出開攤設定；
               其他分頁再點一次或關閉視窗即回攤位。手機第二列，寬螢幕靠右 */}
-          <nav className={`flex shrink-0 items-center gap-1.5 ${(phase === "serving" || phase === "dilemma") ? "max-sm:hidden" : ""}`} aria-label="主選單">
+          <nav className={`flex shrink-0 items-center gap-1.5 max-sm:w-full max-sm:gap-1 ${(phase === "serving" || phase === "dilemma") ? "max-sm:hidden" : ""}`} aria-label="主選單">
             {([
               { id: "growth", label: "成長", icon: TrendingUp },
               { id: "staff", label: "員工", icon: Users },
@@ -1956,7 +1955,7 @@ export function App() {
                 aria-pressed={tab === id}
                 title={locked ? `${label}，第 ${unlockNight} 晚解鎖` : label}
                 aria-label={locked ? `${label}，第 ${unlockNight} 晚解鎖` : label}
-                className={`pixel-btn relative flex h-12 w-12 shrink-0 flex-col items-center justify-center gap-0 rounded-full px-0 py-0 text-[12px] leading-tight font-black sm:h-11 sm:w-11 sm:text-[11px] ${
+                className={`pixel-btn relative flex h-11 shrink-0 items-center justify-center gap-1 px-2.5 py-0 leading-none font-black max-sm:min-w-0 max-sm:flex-1 max-sm:px-1 sm:px-3 ${
                   locked
                     ? "bg-[var(--surface)]/70 text-[var(--dim)] opacity-70"
                     : tab === id ? "bg-[var(--accent)] text-[var(--on-accent)]" : "bg-[var(--surface)]/95 text-[var(--text)]"
@@ -1966,9 +1965,9 @@ export function App() {
                   <Icon size={17} className={`h-[17px] w-[17px] ${locked ? "opacity-50" : ""}`} aria-hidden="true" />
                   {locked && <Lock size={11} className="absolute -right-2 -top-1 text-[var(--dim)]" aria-hidden="true" />}
                 </span>
-                <span className="sr-only">{label}</span>
+                <span className="text-[11px] font-black leading-none">{label}</span>
                 {locked && (
-                  <span className="text-[9px] font-black leading-none text-[var(--dim)]">
+                  <span className="text-[9px] font-black leading-none text-[var(--dim)] max-sm:hidden">
                     第{unlockNight}晚
                   </span>
                 )}
@@ -1983,10 +1982,9 @@ export function App() {
               aria-expanded={menuOpen}
               aria-haspopup="true"
               aria-label={menuOpen ? "收合更多功能選單" : `展開更多功能選單（${data.isGuest ? "訪客遊玩中" : `帳號 ${session.username}`}，音樂${musicOn ? "開" : "關"}）`}
-              className={`pixel-btn flex h-12 w-12 items-center justify-center rounded-full sm:h-11 sm:w-11 ${
+              className={`pixel-btn flex h-11 w-11 items-center justify-center ${
                 menuOpen ? "bg-[var(--accent)] text-[var(--on-accent)]" : "bg-[var(--surface)]/95 text-[var(--text)]"
               }`}
-              style={{ borderRadius: 999 }}
             >
               <Settings size={19} aria-hidden="true" className={menuOpen ? "rotate-45 transition-transform" : "transition-transform"} />
             </button>
@@ -2038,7 +2036,7 @@ export function App() {
                         setScript(null);
                         setSessionKey((k) => k + 1);
                       }}
-                      className="pixel-btn flex flex-1 items-center justify-center gap-1.5 bg-[var(--vermillion)] px-2.5 py-2 font-black text-white">
+                      className="pixel-btn flex flex-1 items-center justify-center gap-1.5 bg-[var(--danger)] px-2.5 py-2 font-black text-white">
                       <House size={16} aria-hidden="true" /> 確定回主畫面
                     </button>
                     <button type="button" onClick={() => setConfirmHome(false)}
@@ -2191,7 +2189,7 @@ export function App() {
                   className="pixel-btn relative flex items-center gap-1.5 bg-[var(--surface)] px-2.5 py-2 text-left font-black">
                   <Trophy size={16} aria-hidden="true" /> 里程碑
                   {claimable > 0 && (
-                    <span className="ml-auto border-2 border-[#211e29] bg-[var(--vermillion)] px-1 text-[11px] font-black text-white" style={{ borderRadius: 6 }}>
+                    <span className="ml-auto border-2 border-[#14101f] bg-[var(--accent)] px-1 text-[11px] font-black text-[var(--on-accent)]" style={{ borderRadius: 5 }}>
                       {claimable} 可領
                     </span>
                   )}
@@ -2227,7 +2225,7 @@ export function App() {
                     <div className="mt-2 flex gap-1.5">
                       <button type="button" disabled={resetProgress.isPending}
                         onClick={() => resetProgress.mutate()}
-                        className="pixel-btn min-h-[44px] flex-1 bg-[var(--vermillion)] px-2 py-2 font-black text-white sm:min-h-0">
+                        className="pixel-btn min-h-[44px] flex-1 bg-[var(--danger)] px-2 py-2 font-black text-white sm:min-h-0">
                         {resetProgress.isPending ? "重置中…" : "確定重置"}
                       </button>
                       <button type="button" disabled={resetProgress.isPending}
@@ -2279,8 +2277,8 @@ export function App() {
                       aria-label={`頭像換成${card?.name ?? id}${selected ? "（目前）" : ""}`}
                       className={`relative overflow-hidden border-2 px-1 pb-1 pt-1.5 ${selected ? "border-[var(--accent)] bg-[var(--accent)]/15" : "border-[#211e29] bg-[var(--surface-2)]"}`}
                       style={{ borderRadius: 10 }}>
-                      <img src={staffIdleSrc(id)} alt="" draggable={false}
-                        className="mx-auto h-16 object-contain"  />
+                      <SpriteImg sprite={staffIdleSrc(id)}
+                        className="mx-auto h-16" style={{ aspectRatio: "360 / 288" }} />
                       <span className="mt-0.5 block truncate text-center text-[12px] font-black">
                         {id === "owner" ? "老闆" : card?.name ?? id}
                       </span>
@@ -2325,7 +2323,7 @@ export function App() {
             prepCollapsed
               ? "sm:top-auto sm:bottom-3 sm:w-[min(520px,calc(100%-24px))]"
               : "sm:top-2 sm:bottom-2 sm:overflow-y-auto sm:w-[400px] lg:w-[520px] xl:w-[560px]"
-          } ${prepOpenMobile ? "h-[62%] sm:h-auto" : ""}`}>
+          } ${prepOpenMobile ? "h-[38%] sm:h-auto" : ""}`}>
             {!prepCollapsed && (
               <div className="sticky top-0 z-20 -mx-3.5 mb-2 hidden items-center justify-between border-b border-white/5 bg-[var(--bg-deep)] px-3.5 pb-2 pt-3 sm:flex">
                 <h2 className="pixel-title flex items-center gap-1.5 text-lg text-[var(--accent)]">
@@ -2371,7 +2369,7 @@ export function App() {
                   disabled={prepStartBlocked}
                   onClick={startNight}
                   aria-label="開攤營業"
-                  className="pixel-btn flex min-h-[52px] shrink-0 items-center gap-1 bg-[var(--vermillion)] px-4 py-2 text-[16px] font-black text-white disabled:opacity-40"
+                  className="pixel-btn flex min-h-[52px] shrink-0 items-center gap-1 ui-cta px-4 py-2 text-[16px] font-black text-white disabled:opacity-40"
                 >
                   <Play size={16} className="fill-white" aria-hidden="true" /> 開攤
                 </button>
@@ -2428,7 +2426,7 @@ export function App() {
                 onPointerLeave={() => { shoutHoldRef.current = false; setShoutHolding(false); }}
                 onContextMenu={(e) => e.preventDefault()}
                 className={`pixel-btn relative order-2 min-h-[64px] min-w-0 flex-1 touch-none select-none px-2 py-1.5 font-black leading-tight sm:min-h-[60px] sm:px-3 ${
-                  shoutEnergy >= 90 ? "anim-tactic-ready bg-[var(--vermillion)] text-white"
+                  shoutEnergy >= 90 ? "anim-tactic-ready ui-cta"
                   : shoutHolding ? "bg-[var(--surface-2)]"
                   : "bg-[var(--surface)]"}`}>
                 <span className="flex items-center justify-center gap-1.5 whitespace-nowrap sm:gap-2">
@@ -2529,7 +2527,7 @@ export function App() {
                   aria-label={confirmSkip ? "確定跳到結算（放棄剩下的叫賣與翻牌）" : "跳到結算"}
                   title={confirmSkip ? "再按一次確定跳過" : "跳到結算"}
                   className={`pixel-btn flex min-h-[44px] shrink-0 items-center gap-0.5 px-2.5 py-2 text-sm font-black sm:min-h-0 sm:py-1.5 ${
-                    confirmSkip ? "bg-[var(--vermillion)] text-white" : "bg-[var(--surface)]"
+                    confirmSkip ? "bg-[var(--danger)] text-white" : "bg-[var(--surface)]"
                   }`}
                 >
                   <FastForward size={16} aria-hidden="true" />
@@ -2782,7 +2780,7 @@ export function App() {
         <div className="absolute inset-0 z-[200] flex flex-col overflow-y-auto bg-[#1c1a23]/70 p-2 sm:p-3" role="dialog" aria-modal="true" aria-label="今晚事件卡牌">
           <div className="anim-pop-in mx-auto mt-auto w-full max-w-2xl px-1 py-2 sm:my-auto">
             <div className="text-center">
-              <p className="pixel-chip inline-flex items-center gap-1.5 bg-[var(--vermillion)] px-2.5 py-1 text-[13px] font-black text-white">
+              <p className="pixel-chip inline-flex items-center gap-1.5 bg-[var(--accent)] px-2.5 py-1 text-[13px] font-black text-[var(--on-accent)]">
                 <Zap size={15} /> 隨機事件！
               </p>
               <h2 className="pixel-title mt-2 text-[22px] text-[var(--accent)] sm:mt-2.5 sm:text-3xl">{data.tonight.title}</h2>
@@ -2930,9 +2928,9 @@ export function App() {
               {data.tonight.desc}
             </p>
             {data.tonight.theme && (
-              <p className="pixel-panel mt-3 bg-[#7d5ba6] px-3 py-2.5 text-sm font-black leading-relaxed text-white">
+              <p className="ui-banner-wood pixel-panel mt-3 px-3 py-2.5 text-sm font-black leading-relaxed">
                 ★ {data.tonight.theme.name}：{data.tonight.theme.tip}
-                <span className="mt-0.5 block text-[13px] font-bold text-white/85">
+                <span className="mt-0.5 block text-[13px] font-bold opacity-80">
                   {data.tonight.theme.desc}
                 </span>
               </p>
@@ -2949,7 +2947,7 @@ export function App() {
                 }
                 setShowNightTip(false);
               }}
-              className="pixel-btn mt-3 w-full bg-[var(--vermillion)] py-3 text-lg font-black text-white"
+              className="pixel-btn ui-cta mt-3 w-full py-3 text-lg font-black"
             >
               知道了，記住了
             </button>
@@ -2990,7 +2988,7 @@ export function App() {
                 if (session) markFlag(`night-market-onboarded-${session.accountId}`);
                 setShowOnboarding(false);
               }}
-              className="pixel-btn mt-4 w-full shrink-0 bg-[var(--vermillion)] py-3 text-lg font-black text-white"
+              className="pixel-btn ui-cta mt-4 w-full shrink-0 py-3 text-lg font-black"
             >
               開始第 1 晚
             </button>
@@ -3113,13 +3111,13 @@ function PrepPanel(props: {
   return (
     <section aria-label="今晚準備">
       {props.unlockNote && (
-        <div className="anim-pop-in mb-2 pixel-panel bg-[#5f7268] px-3 py-2 text-white">
+        <div className="anim-pop-in ui-banner-wood mb-2 pixel-panel px-3 py-2">
           <p className="flex items-center gap-1.5 font-black">
             <Sparkles size={16} className="shrink-0" /> 新解鎖：{props.unlockNote.title}
           </p>
           <p className="mt-0.5 text-[13px] leading-snug">{props.unlockNote.hint}</p>
           <button type="button" onClick={props.onDismissUnlockNote}
-            className="pixel-chip mt-1.5 bg-white px-3 py-1 text-[12px] font-black text-[#33463c]">
+            className="pixel-chip mt-1.5 bg-[var(--bg-deep)] px-3 py-1 text-[12px] font-black text-[var(--accent)]">
             知道了
           </button>
         </div>
@@ -3425,7 +3423,7 @@ function PrepPanel(props: {
           disabled={!!props.startBlocked || props.prepTotal < 10 || props.prepTotal > prepCap
             || props.prepCost > props.money + 1000}
           onClick={props.onStart}
-          className="pixel-btn flex flex-1 items-center justify-center gap-1.5 bg-[var(--vermillion)] py-1.5 text-base font-black text-white disabled:opacity-40 sm:gap-2 sm:text-lg"
+          className="pixel-btn ui-cta flex flex-1 items-center justify-center gap-1.5 py-1.5 text-base font-black disabled:opacity-40 sm:gap-2 sm:text-lg"
         >
           <Play size={20} className="h-[18px] w-[18px] fill-white sm:h-5 sm:w-5" /> 開攤營業
         </button>
@@ -3874,7 +3872,7 @@ function SettlementPanel({
                     <span className="block h-full pixel-chip"
                       style={{
                         width: `${value}%`,
-                        background: value >= 75 ? "var(--mint)" : value >= 55 ? "var(--accent)" : "var(--vermillion)",
+                        background: value >= 75 ? "var(--mint)" : value >= 55 ? "var(--accent)" : "var(--danger)",
                       }} />
                   </span>
                   <span className="w-10 shrink-0 text-right tabular-nums">{value >= 75 ? "▲" : value >= 55 ? "●" : "▼"}{value}</span>
@@ -3892,7 +3890,7 @@ function SettlementPanel({
               </span>
             )}
             {settlement.bondNames.map((name) => (
-              <span key={name} className="pixel-chip flex items-center gap-1 bg-[#7d5ba6] px-2 py-0.5 text-white">
+              <span key={name} className="pixel-chip flex items-center gap-1 bg-[var(--accent)] px-2 py-0.5 font-black text-[var(--on-accent)]">
                 <Sparkles size={12} /> 羈絆「{name}」
               </span>
             ))}
@@ -4017,7 +4015,7 @@ function SettlementPanel({
         <button
           type="button"
           onClick={onContinue}
-          className="pixel-btn flex items-center justify-center gap-1.5 bg-[var(--vermillion)] py-3 font-black text-white"
+          className="pixel-btn ui-cta flex items-center justify-center gap-1.5 py-3 font-black"
         >
           <Moon size={17} /> 下一晚
         </button>
@@ -4266,7 +4264,7 @@ function CountyMapPanel({ data, switching, onSwitch }: {
               } ${selectedId === c.id ? "z-10 scale-125" : ""}`}
               style={{ left: `${pos.x}%`, top: `${pos.y}%`, borderRadius: 8, minWidth: 0, minHeight: 26 }}>
               {current && (
-                <span className="absolute -top-4 left-1/2 flex -translate-x-1/2 items-center justify-center border border-[#211e29] bg-[var(--vermillion)] px-0.5 text-white"
+                <span className="absolute -top-4 left-1/2 flex -translate-x-1/2 items-center justify-center border border-[#211e29] bg-[var(--accent)] px-0.5 text-[var(--on-accent)]"
                   style={{ borderRadius: 4 }} aria-hidden="true">
                   <Store size={11} />
                 </span>
@@ -4336,7 +4334,7 @@ function CountyMapPanel({ data, switching, onSwitch }: {
               <div className="mt-1.5 flex gap-1.5">
                 <button type="button" disabled={switching}
                   onClick={() => { setConfirmSwitch(false); onSwitch(selected.id); }}
-                  className="pixel-btn flex-1 bg-[var(--vermillion)] px-3 py-2 font-black text-white disabled:opacity-40">
+                  className="pixel-btn ui-cta flex-1 px-3 py-2 font-black disabled:opacity-40">
                   確定切換進駐
                 </button>
                 <button type="button" onClick={() => setConfirmSwitch(false)}
@@ -4499,15 +4497,11 @@ function GuestCollection({ collected, guestCounty, counties }: {
                   style={{ backgroundImage: bd.pattern, backgroundSize: bd.size, filter: bd.hue }} />
                 <span className="absolute left-1/2 top-[42%] h-[62%] w-[78%] -translate-x-1/2 -translate-y-1/2 rounded-full" aria-hidden="true"
                   style={{ background: `radial-gradient(circle, ${bd.halo} 0%, transparent 68%)` }} />
-                <img
-                  src={c.src}
-                  alt=""
-                  loading="lazy"
-                  decoding="async"
-                  draggable={false}
-                  className="absolute left-1/2 top-1/2 object-contain"
+                <SpriteImg
+                  sprite={c.src}
+                  className="absolute left-1/2 top-1/2"
                   style={{
-                    width: "97%", height: "99%",
+                    width: "97%", aspectRatio: "225 / 288",
                     transform: "translate(-50%,-50%)",
                                         filter: imgFilter(c.id),
                   }}
@@ -4564,13 +4558,12 @@ function GuestCollection({ collected, guestCounty, counties }: {
                       style={{ backgroundImage: bd.pattern, backgroundSize: bd.size, filter: bd.hue }} />
                     <span className="absolute left-1/2 top-[42%] h-[66%] w-[82%] -translate-x-1/2 -translate-y-1/2 rounded-full" aria-hidden="true"
                       style={{ background: `radial-gradient(circle, ${bd.halo} 0%, transparent 68%)` }} />
-                    <img
-                      src={locked ? current.src : (guestPoses[guestPose]?.src ?? current.src)}
+                    <SpriteImg
+                      sprite={locked ? current.src : (guestPoses[guestPose]?.src ?? current.src)}
                       alt={locked ? "未收集客人剪影" : `${current.name}收藏卡・${guestPoses[guestPose]?.label ?? ""}動作`}
-                      draggable={false}
-                      className="absolute left-1/2 top-1/2 object-contain"
+                      className="absolute left-1/2 top-1/2"
                       style={{
-                        width: "97%", height: "99%",
+                        width: "97%", aspectRatio: "225 / 288",
                         transform: "translate(-50%,-50%)",
                                                 filter: imgFilter(current.id),
                       }}
@@ -4645,7 +4638,7 @@ function GuestCollection({ collected, guestCounty, counties }: {
                 type="button"
                 onClick={() => setOpenId(null)}
                 aria-label="關閉大圖"
-                className="pixel-btn absolute -right-2 -top-2 flex h-11 w-11 items-center justify-center bg-[var(--vermillion)] text-white"
+                className="pixel-btn absolute -right-2 -top-2 flex h-11 w-11 items-center justify-center bg-[var(--surface)] text-[var(--text)]"
                 style={{ borderRadius: 999 }}
               >
                 <X size={19} aria-hidden="true" />
@@ -4860,7 +4853,7 @@ function StaffPanel(props: {
               aria-label={confirmTen
                 ? `確定十連抽員工，扣 ${gacha.tenCost} 元`
                 : `十連抽員工，${gacha.tenCost} 元，保底 SR 以上`}
-              className="pixel-btn flex min-h-[44px] items-center gap-1 bg-[var(--vermillion)] px-3 py-2 text-sm font-black text-white tabular-nums disabled:opacity-45 sm:min-h-0 sm:py-1.5"
+              className="pixel-btn ui-cta flex min-h-[44px] items-center gap-1 px-3 py-2 text-sm font-black tabular-nums disabled:opacity-45 sm:min-h-0 sm:py-1.5"
             >
               <Sparkles size={15} aria-hidden="true" /> {confirmTen ? `確定 ${fmt(gacha.tenCost)}？` : `十連 ${fmt(gacha.tenCost)}`}
             </button>
@@ -4897,12 +4890,10 @@ function StaffPanel(props: {
                       style={{ background: RARITY_STYLE[r.rarity]?.bg }}>
                       {r.rarity}
                     </span>
-                    <img
-                      src={staffIdleSrc(r.cardId)}
-                      alt=""
-                      draggable={false}
-                      className={`mx-auto max-w-full object-contain ${results.length > 1 ? "h-20" : "h-44"}`}
-                      style={{ aspectRatio: "270 / 288" }}
+                    <SpriteImg
+                      sprite={staffIdleSrc(r.cardId)}
+                      className={`mx-auto max-w-full ${results.length > 1 ? "h-[60px]" : "h-[132px]"}`}
+                      style={{ aspectRatio: "360 / 288" }}
                     />
                     <span className="w-full truncate text-center text-[11px] font-black leading-tight">
                       {card?.name}
@@ -5058,15 +5049,13 @@ function StaffPanel(props: {
               >
                 <span className="absolute left-1/2 top-[46%] h-[72%] w-[92%] -translate-x-1/2 -translate-y-1/2 rounded-full" aria-hidden="true"
                   style={{ background: `radial-gradient(circle, ${rarity.halo} 0%, transparent 68%)` }} />
-                <img
-                  src={staffIdleSrc(id)}
-                  alt=""
-                  draggable={false}
-                  className={`absolute left-1/2 top-1/2 max-h-[98%] max-w-[98%] object-contain ${owned ? "" : "opacity-45 grayscale"}`}
+                <SpriteImg
+                  sprite={staffIdleSrc(id)}
+                  className={`absolute left-1/2 top-1/2 max-w-[98%] ${owned ? "" : "opacity-45 grayscale"}`}
                   style={{
                     transform: "translate(-50%,-50%)",
-                    aspectRatio: "270 / 288",
-                    height: "98%",
+                    aspectRatio: "360 / 288",
+                    height: "63%",
                   }}
                 />
                 {owned && RoleIcon && (
@@ -5134,14 +5123,14 @@ function StaffPanel(props: {
                   <div className="relative" style={{ aspectRatio: "3 / 4", background: rarity.cardBg }}>
                     <span className="absolute left-1/2 top-[46%] h-[72%] w-[92%] -translate-x-1/2 -translate-y-1/2 rounded-full" aria-hidden="true"
                       style={{ background: `radial-gradient(circle, ${rarity.halo} 0%, transparent 68%)` }} />
-                    <img
-                      src={staffPoses[staffPose]?.src ?? staffIdleSrc(openStaff.id)}
+                    <SpriteImg
+                      sprite={staffPoses[staffPose]?.src ?? staffIdleSrc(openStaff.id)}
                       alt={`${card.name}員工卡・${staffPoses[staffPose]?.label ?? ""}動作`}
-                      draggable={false}
-                      className="absolute left-1/2 top-1/2 max-h-[99%] max-w-[99%] object-contain"
+                      className="absolute left-1/2 top-1/2 max-w-[99%]"
                       style={{
                         transform: "translate(-50%,-50%)",
-                        height: "99%",
+                        aspectRatio: "360 / 288",
+                        height: "59%",
                         filter: owned ? undefined : "grayscale(.45) opacity(.85)",
                       }}
                     />
@@ -5202,7 +5191,7 @@ function StaffPanel(props: {
                               disabled={mealBlocked}
                               onClick={() => meal.mutate(openStaff.id)}
                               aria-label={`買員工餐給${card.name}：${STAMINA_MEAL_COST} 元，體力立即回復 ${STAMINA_MEAL_RECOVER}，每人每晚限一次${ateMeal ? "。今晚已吃過" : stats.stamina >= 100 ? "。體力全滿" : s.money < STAMINA_MEAL_COST ? "。錢不夠" : ""}`}
-                              className="pixel-chip flex flex-1 items-center justify-center gap-1 bg-[#5f7268] px-2 py-2 text-[12px] font-black text-white tabular-nums disabled:opacity-40"
+                              className="pixel-chip flex flex-1 items-center justify-center gap-1 bg-[var(--surface)] px-2 py-2 text-[12px] font-black text-[var(--text)] tabular-nums disabled:opacity-40"
                             >
                               <UtensilsCrossed size={13} aria-hidden="true" />
                               {ateMeal ? "已吃餐" : `員工餐 ${STAMINA_MEAL_COST}・+${STAMINA_MEAL_RECOVER}`}
@@ -5215,7 +5204,7 @@ function StaffPanel(props: {
                               aria-label={stats.trainLevel >= 20
                                 ? `${card.name}已訓練滿級`
                                 : `訓練${card.name}：${(stats.trainLevel < 10 ? 800 * (stats.trainLevel + 1) : 8000 + 2400 * (stats.trainLevel - 9))} 元，四項數值各 +2，目前訓練 Lv.${stats.trainLevel}`}
-                              className="pixel-chip flex flex-1 items-center justify-center gap-1 bg-[#8a6a34] px-2 py-2 text-[12px] font-black text-white tabular-nums disabled:opacity-40"
+                              className="pixel-chip flex flex-1 items-center justify-center gap-1 bg-[var(--surface)] px-2 py-2 text-[12px] font-black text-[var(--accent)] tabular-nums disabled:opacity-40"
                             >
                               {stats.trainLevel >= 20
                                 ? "訓練滿級"
@@ -5227,7 +5216,7 @@ function StaffPanel(props: {
                                 disabled={decompose.isPending}
                                 onClick={() => decompose.mutate(openStaff.id)}
                                 aria-label={`分解${card.name}多餘重複卡兌換金錢`}
-                                className="pixel-chip flex flex-1 items-center justify-center gap-1 bg-[#7d5ba6] px-2 py-2 text-[12px] font-black text-white tabular-nums disabled:opacity-40"
+                                className="pixel-chip flex flex-1 items-center justify-center gap-1 bg-[var(--surface)] px-2 py-2 text-[12px] font-black text-[var(--text)] tabular-nums disabled:opacity-40"
                               >
                                 分解 +{fmt((copies - 5) * (DECOMPOSE_VALUE[card.rarity] ?? 80))} 元
                               </button>
@@ -5300,7 +5289,7 @@ function StaffPanel(props: {
                 type="button"
                 onClick={() => setOpenStaff(null)}
                 aria-label="關閉大圖"
-                className="pixel-btn absolute -right-2 -top-2 flex h-11 w-11 items-center justify-center bg-[var(--vermillion)] text-white"
+                className="pixel-btn absolute -right-2 -top-2 flex h-11 w-11 items-center justify-center bg-[var(--surface)] text-[var(--text)]"
                 style={{ borderRadius: 999 }}
               >
                 <X size={19} aria-hidden="true" />
@@ -5611,7 +5600,7 @@ function GrowthPanel(props: {
                 previewLevel === s.stallLevel
                   ? "bg-[var(--mint)] text-[#17352a]"
                   : previewLevel === s.stallLevel + 1
-                    ? "bg-[var(--vermillion)] text-white"
+                    ? "bg-[var(--accent)] text-[var(--on-accent)]"
                     : previewLevel < s.stallLevel
                       ? "bg-[var(--surface)] text-[var(--dim)]"
                       : "bg-[var(--accent)] text-[var(--on-accent)]"
@@ -5714,7 +5703,7 @@ function GrowthPanel(props: {
                     ? `確定擴建為${nextLevel.name}，扣 ${fmt(nextLevel.upgradeCost)} 元`
                     : `擴建攤位為${nextLevel.name}，${fmt(nextLevel.upgradeCost)} 元`}
               className={`pixel-btn mt-2.5 flex w-full items-center justify-center gap-1.5 py-3 font-black disabled:opacity-50 ${
-                canExpand && props.expandUnlocked ? "bg-[var(--vermillion)] text-white" : "bg-[var(--surface-2)] text-[var(--dim)]"
+                canExpand && props.expandUnlocked ? "ui-cta" : "bg-[var(--surface-2)] text-[var(--dim)]"
               }`}
             >
               {!props.expandUnlocked
@@ -5804,7 +5793,7 @@ function ShopItemCard(props: {
               : `${props.buyLabel} ${props.title}，${fmt(props.cost)} 元`}
           className={`pixel-btn min-h-[44px] shrink-0 px-3 py-2.5 text-sm font-black tabular-nums disabled:opacity-50 sm:min-h-0 sm:px-3.5 sm:py-2 ${
             confirmBuy
-              ? "bg-[var(--vermillion)] text-white"
+              ? "ui-cta"
               : "bg-[var(--accent)] text-[var(--on-accent)]"
           }`}
         >
@@ -6510,7 +6499,7 @@ function ReputationPanel({ data }: { data: GameData }) {
                 <p className="min-w-0 truncate font-black">第 {h.night} 晚・{h.eventTitle}</p>
                 <span className={`pixel-chip shrink-0 px-2 py-0.5 text-[13px] font-black tabular-nums ${
                   h.repDelta > 0 ? "bg-[#5f7268] text-white"
-                  : h.repDelta < 0 ? "bg-[var(--vermillion)] text-white"
+                  : h.repDelta < 0 ? "bg-[var(--danger)] text-white"
                   : "bg-[var(--surface-2)] text-[var(--dim)]"
                 }`} aria-label={`口碑${h.repDelta > 0 ? `增加 ${h.repDelta}` : h.repDelta < 0 ? `減少 ${-h.repDelta}` : "不變"}`}>
                   口碑 {h.repDelta > 0 ? `+${h.repDelta}` : h.repDelta}
@@ -6678,7 +6667,7 @@ function MilestonesPanel(props: {
               type="button"
               disabled={reset.isPending}
               onClick={() => reset.mutate()}
-              className="pixel-btn flex-1 bg-[var(--vermillion)] py-2.5 font-black text-white"
+              className="pixel-btn flex-1 bg-[var(--danger)] py-2.5 font-black text-white"
             >
               確定重置，全部重來
             </button>
@@ -6821,7 +6810,7 @@ function LoginScreen({ onLogin }: { onLogin: (s: Session) => void }) {
               type="button"
               disabled={guest.isPending || submit.isPending}
               onClick={() => { setError(""); guest.mutate(); }}
-              className="pixel-btn mt-3 flex w-full items-center justify-center gap-2 bg-[var(--vermillion)] py-4 text-xl font-black text-white disabled:opacity-50"
+              className="pixel-btn ui-cta mt-3 flex w-full items-center justify-center gap-2 py-4 text-xl font-black disabled:opacity-50"
             >
               <Ghost size={22} />
               {guest.isPending ? "開攤準備中…" : "▶ 直接開攤（訪客遊玩）"}
@@ -6970,7 +6959,7 @@ function LoginScreen({ onLogin }: { onLogin: (s: Session) => void }) {
               <button
                 type="submit"
                 disabled={submit.isPending}
-                className="pixel-btn flex w-full items-center justify-center gap-2 bg-[var(--vermillion)] py-3 text-lg font-black text-white disabled:opacity-50"
+                className="pixel-btn ui-cta flex w-full items-center justify-center gap-2 py-3 text-lg font-black disabled:opacity-50"
               >
                 <KeyRound size={19} />
                 {submit.isPending ? "處理中…" : mode === "create" ? "建立帳號，開攤！" : "登入，開攤！"}
@@ -7165,7 +7154,7 @@ function AccountPanel(props: {
             <button
               type="submit"
               disabled={convert.isPending}
-              className="pixel-btn flex w-full items-center justify-center gap-2 bg-[var(--vermillion)] py-3 font-black text-white disabled:opacity-50"
+              className="pixel-btn ui-cta flex w-full items-center justify-center gap-2 py-3 font-black disabled:opacity-50"
             >
               <KeyRound size={17} /> {convert.isPending ? "轉換中…" : "轉成正式帳號"}
             </button>
@@ -7269,7 +7258,7 @@ function AccountPanel(props: {
               type="button"
               disabled={logout.isPending}
               onClick={() => logout.mutate()}
-              className="pixel-btn flex flex-1 items-center justify-center gap-1.5 bg-[var(--vermillion)] py-2.5 font-black text-white disabled:opacity-50"
+              className="pixel-btn flex flex-1 items-center justify-center gap-1.5 bg-[var(--danger)] py-2.5 font-black text-white disabled:opacity-50"
             >
               <LogOut size={16} /> {props.isGuest ? "確定結束訪客遊玩" : "確定登出"}
             </button>
@@ -7328,7 +7317,7 @@ function AccountPanel(props: {
             {deleteError && <p role="alert" className="text-sm font-black text-[#d9a79c]">{deleteError}</p>}
             <div className="flex gap-2">
               <button type="submit" disabled={deleteAccount.isPending}
-                className="pixel-btn flex min-h-[44px] flex-1 items-center justify-center gap-1.5 bg-[var(--vermillion)] py-2.5 font-black text-white disabled:opacity-50">
+                className="pixel-btn flex min-h-[44px] flex-1 items-center justify-center gap-1.5 bg-[var(--danger)] py-2.5 font-black text-white disabled:opacity-50">
                 <Trash2 size={16} aria-hidden="true" />
                 {deleteAccount.isPending ? "刪除中…" : "永久刪除"}
               </button>

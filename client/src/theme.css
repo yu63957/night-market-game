@@ -24,17 +24,22 @@
 
 :root {
   color-scheme: dark;
-  --bg: #26242f;
-  --bg-deep: #1c1a23;
-  --surface: #35323f;
-  --surface-2: #444050;
+  /* P0 UI kit（2027-01-02）：深靛底＋木色/金色細邊，強調色三階——
+     鮭魚（--vermillion）只給當屏唯一主 CTA、金色（--accent）給選取與
+     重要數值、綠（--mint）/紅（--danger）只表增減與危險狀態。 */
+  --bg: #232033;
+  --bg-deep: #171426;
+  --surface: #2e2a42;
+  --surface-2: #3d3854;
   --text: #f6f1e6;
-  --dim: #bdb6c4;
-  --border: #211e29;
+  --dim: #b3abc2;
+  --border: #14101f;
   --accent: #e3c98f;
   --on-accent: #3d2f16;
-  --vermillion: #c0786a;
-  --mint: #8fb8a4;
+  --wood: #b08454;
+  --vermillion: #cf5a3c;
+  --danger: #a83e34;
+  --mint: #7fb894;
   --pink: #d9b3ba;
   --radius: 10px;
   --space-surface: var(--surface);
@@ -46,6 +51,8 @@
 
 body {
   font-family: var(--font-body);
+  /* 數值一律等寬對齊，跳動時不抖版 */
+  font-variant-numeric: tabular-nums;
   background: var(--bg);
   /* 宿主底部導覽列預留區也鋪街道圖（圖由 App 設定），不留平黑空帶 */
   background-size: cover;
@@ -88,26 +95,75 @@ button {
   }
 }
 
-/* ---- cute pixel UI: chunky dark outline + hard offset shadow ---- */
+/* ---- 夜市 UI kit：深靛框體＋木色頂邊＋金色細內線＋小切角 ----
+   所有面板/按鈕/chip/彈窗共用同一框體語言；底色由各元件 class 給，
+   框線與內線在這裡統一，任何一屏都不再出現第二套邊框。 */
 .pixel-panel {
-  border: 2.5px solid #211e29;
-  border-radius: 12px;
-  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.20), 0 6px 18px rgba(0, 0, 0, 0.35);
+  border: 2px solid #14101f;
+  border-radius: 7px;
+  box-shadow:
+    inset 0 0 0 1px rgba(227, 201, 143, 0.26),
+    inset 0 2px 0 rgba(176, 132, 84, 0.5),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.28),
+    0 6px 18px rgba(0, 0, 0, 0.38);
 }
 .pixel-chip {
-  border: 2px solid #211e29;
-  border-radius: 8px;
-  box-shadow: 0 2px 7px rgba(0, 0, 0, 0.32);
+  border: 2px solid #14101f;
+  border-radius: 5px;
+  box-shadow:
+    inset 0 0 0 1px rgba(227, 201, 143, 0.2),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.22),
+    0 2px 7px rgba(0, 0, 0, 0.32);
 }
 .pixel-btn {
-  border: 2.5px solid #211e29;
-  border-radius: 12px;
-  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.22), 0 4px 12px rgba(0, 0, 0, 0.38);
+  border: 2px solid #14101f;
+  border-radius: 7px;
+  box-shadow:
+    inset 0 0 0 1px rgba(227, 201, 143, 0.22),
+    inset 0 2px 0 rgba(255, 255, 255, 0.1),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.3),
+    0 4px 12px rgba(0, 0, 0, 0.38);
 }
 .pixel-btn:active {
-  transform: translate(2px, 2px);
-  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.25), 1px 1px 0 rgba(0, 0, 0, 0.4);
+  transform: translate(1px, 2px);
+  box-shadow:
+    inset 0 0 0 1px rgba(227, 201, 143, 0.22),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.3),
+    1px 1px 0 rgba(0, 0, 0, 0.4);
 }
+/* 當屏唯一主 CTA：鮭魚色＋燈籠微光，其餘按鈕不得用此色 */
+.ui-cta {
+  background: linear-gradient(180deg, #e8765a 0%, var(--vermillion) 55%, #b84a30 100%);
+  color: #fffaf2;
+  text-shadow: 0 1px 0 rgba(90, 30, 15, 0.55);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 220, 180, 0.45),
+    inset 0 2px 0 rgba(255, 255, 255, 0.25),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.3),
+    0 4px 14px rgba(207, 90, 60, 0.4);
+}
+/* 解鎖/提示橫幅：金色木牌（木紋底＋深字），不用綠/紫整塊色 */
+.ui-banner-wood {
+  background:
+    repeating-linear-gradient(90deg, rgba(120, 82, 40, 0.14) 0 26px, transparent 26px 52px),
+    linear-gradient(180deg, #e8cf9f 0%, #d9b878 100%);
+  color: #3d2f16;
+  box-shadow:
+    inset 0 0 0 1px rgba(90, 62, 25, 0.55),
+    inset 0 2px 0 rgba(255, 248, 225, 0.7),
+    inset 0 -3px 0 rgba(90, 62, 25, 0.35),
+    0 6px 18px rgba(0, 0, 0, 0.38);
+}
+/* 表單元件同框體 */
+input:not([type="checkbox"], [type="radio"], [type="range"]),
+select, textarea {
+  background: var(--bg-deep);
+  border: 2px solid #14101f;
+  border-radius: 6px;
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px rgba(227, 201, 143, 0.2);
+}
+h1, h2, h3 { font-weight: 900; }
 .pixel-title {
   font-family: var(--font-display);
   font-weight: 900;

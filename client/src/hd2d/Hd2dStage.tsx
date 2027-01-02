@@ -20,7 +20,8 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import {
-  customerFrame, staffFrame, EMOTES, lookFrameSrcs, staffFrameSrcs, LOOK_SETS,
+  customerFrame, staffFrame, EMOTES, lookFrameRefs, staffFrameRefs, LOOK_SETS,
+  type SpriteRef,
 } from "../Character";
 import bgStreet from "../assets/scene/bg-street.webp";
 import stallBack from "../assets/scene/stall-back.webp";
@@ -406,24 +407,50 @@ const imageDecoderCtor = (globalThis as {
   ImageDecoder?: new (init: { data: ArrayBuffer; type: string }) => ImageDecoderLike;
 }).ImageDecoder;
 
+/** 圖集解碼快取：一張圖集只解一次（12 張），逐格複製像素進
+ *  各角色 atlas。解碼走 ImageDecoder 繞過 canvas 讀回 alpha
+ *  遺失（ZNCYDM 實證）；失敗回 null 走 canvas 路徑。 */
+const sheetPixelsCache = new Map<
+  string, Promise<{ pixels: Uint8Array; w: number; h: number } | null>
+>();
+function decodeSheet(sheet: string) {
+  let hit = sheetPixelsCache.get(sheet);
+  if (!hit) {
+    hit = (async () => {
+      if (!imageDecoderCtor) return null;
+      try {
+        const resp = await fetch(sheet);
+        if (!resp.ok) return null;
+        const buf = await resp.arrayBuffer();
+        const decoder = new imageDecoderCtor({ data: buf, type: "image/webp" });
+        await decoder.tracks.ready;
+        const { image } = await decoder.decode();
+        const w = image.displayWidth;
+        const h = image.displayHeight;
+        if (!w || !h) { image.close(); decoder.close(); return null; }
+        const pixels = new Uint8Array(image.allocationSize({ format: "RGBA" }));
+        await image.copyTo(pixels, { format: "RGBA" });
+        image.close();
+        decoder.close();
+        return { pixels, w, h };
+      } catch {
+        return null;
+      }
+    })();
+    sheetPixelsCache.set(sheet, hit);
+  }
+  return hit;
+}
+
 async function decodeCellToAtlas(
-  atlas: FrameAtlas, src: string, index: number, scale: number,
+  atlas: FrameAtlas, ref: SpriteRef, index: number, scale: number,
 ): Promise<boolean> {
-  if (!imageDecoderCtor) return false;
+  const sheet = await decodeSheet(ref.sheet);
+  if (!sheet) return false;
   try {
-    const resp = await fetch(src);
-    if (!resp.ok) return false;
-    const buf = await resp.arrayBuffer();
-    const decoder = new imageDecoderCtor({ data: buf, type: "image/webp" });
-    await decoder.tracks.ready;
-    const { image } = await decoder.decode();
-    const sw = image.displayWidth;
-    const sh = image.displayHeight;
-    if (!sw || !sh) { image.close(); decoder.close(); return false; }
-    const pixels = new Uint8Array(image.allocationSize({ format: "RGBA" }));
-    await image.copyTo(pixels, { format: "RGBA" });
-    image.close();
-    decoder.close();
+    const { pixels, w: sheetW } = sheet;
+    const sw = ref.w;
+    const sh = ref.h;
     // 雙線性縮放寫入格子（預乘插值避免透明區色暈），上下翻列
     const atlasW = atlas.cols * (atlas.cellW + atlas.pad * 2);
     const atlasH = atlas.rows * (atlas.cellH + atlas.pad * 2);
@@ -434,7 +461,6 @@ async function decodeCellToAtlas(
     const x0 = col * (atlas.cellW + atlas.pad * 2) + atlas.pad
       + Math.round((atlas.cellW - drawW) / 2);
     const yTop = row * (atlas.cellH + atlas.pad * 2) + atlas.pad;
-    const stride = pixels.length / sh;
     for (let dy = 0; dy < drawH; dy++) {
       const sy = (dy + 0.5) / scale - 0.5;
       const y1 = Math.max(0, Math.min(sh - 1, Math.floor(sy)));
@@ -453,11 +479,11 @@ async function decodeCellToAtlas(
         ];
         for (const [cx, cy, weight] of corners) {
           if (weight <= 0) continue;
-          const p = cy * stride + cx * 4;
-          const pa = (pixels[p + 3] ?? 0) / 255;
-          r += (pixels[p] ?? 0) * pa * weight;
-          gch += (pixels[p + 1] ?? 0) * pa * weight;
-          b += (pixels[p + 2] ?? 0) * pa * weight;
+          const px = ((ref.y + cy) * sheetW + ref.x + cx) * 4;
+          const pa = (pixels[px + 3] ?? 0) / 255;
+          r += (pixels[px] ?? 0) * pa * weight;
+          gch += (pixels[px + 1] ?? 0) * pa * weight;
+          b += (pixels[px + 2] ?? 0) * pa * weight;
           a += pa * weight;
         }
         const d = (dRow + x0 + dx) * 4;
@@ -476,7 +502,6 @@ async function decodeCellToAtlas(
     return false;
   }
 }
-
 function uploadAtlas(atlas: FrameAtlas) {
   if (atlas.canvasCells > 0) {
     // 有 canvas 格子才需要讀回；decoder 格子已直接寫進 data，
@@ -562,7 +587,7 @@ const activeAtlasKeys = new Set<string>();
 let atlasClock = 0;
 const ATLAS_CACHE_MAX = 16;
 
-function frameAtlas(kind: "customer" | "staff", id: string, srcs: string[]): FrameAtlas {
+function frameAtlas(kind: "customer" | "staff", id: string, refs: SpriteRef[]): FrameAtlas {
   const key = `${kind}|${id}`;
   const hit = frameAtlasCache.get(key);
   if (hit) {
@@ -575,7 +600,7 @@ function frameAtlas(kind: "customer" | "staff", id: string, srcs: string[]): Fra
   const cellW = Math.round((kind === "customer" ? 225 : 360) * scale);
   const cellH = Math.round(288 * scale);
   const cols = kind === "customer" ? 5 : 4;
-  const rows = Math.ceil(srcs.length / cols);
+  const rows = Math.ceil(refs.length / cols);
   const pad = 8; // 格間留白：mipmap 縮小取樣也不吃到鄰格像素出邊
   const c = document.createElement("canvas");
   c.width = cols * (cellW + pad * 2);
@@ -602,33 +627,32 @@ function frameAtlas(kind: "customer" | "staff", id: string, srcs: string[]): Fra
   // 避免 GPU 先配置全透明貼圖、之後更新又被部分更新路徑吃掉。
   const atlas: FrameAtlas = {
     key, texture, canvas: c, data, cols, rows, cellW, cellH, pad,
-    indexBySrc: new Map(srcs.map((src, i) => [src, i])),
+    indexBySrc: new Map(refs.map((ref, i) => [ref.key, i])),
     lastUsed: ++atlasClock,
     alphaSample: 0, rgbSample: 0, decoderCells: 0, canvasCells: 0,
     alphaHealed: false,
     loadedCells: 0, failedCells: 0, uploadQueued: false, ready: false,
   };
   frameAtlasCache.set(key, atlas);
-  const drawCell = (src: string, i: number) => {
-    // ImageDecoder 優先：直接解碼 RGBA 進 data，繞過 canvas 讀回
-    // alpha 遺失（ZNCYDM 實證）；失敗才退回 canvas 拼圖路徑。
+  const drawCell = (ref: SpriteRef, i: number) => {
+    // ImageDecoder 優先：解圖集 RGBA 逐格複製進 data，繞過 canvas
+    // 讀回 alpha 遺失（ZNCYDM 實證）；失敗才退回 canvas 拼圖路徑。
     if (imageDecoderCtor) {
-      void decodeCellToAtlas(atlas, src, i, scale).then((ok) => {
+      void decodeCellToAtlas(atlas, ref, i, scale).then((ok) => {
         if (ok) {
           atlas.decoderCells += 1;
           atlas.loadedCells += 1;
           queueAtlasUpload(atlas);
-          frameImageCache.delete(src);
         } else {
-          drawCellCanvas(src, i);
+          drawCellCanvas(ref, i);
         }
       });
       return;
     }
-    drawCellCanvas(src, i);
+    drawCellCanvas(ref, i);
   };
-  const drawCellCanvas = (src: string, i: number) => {
-    const entry = frameImageCache.get(src);
+  const drawCellCanvas = (ref: SpriteRef, i: number) => {
+    const entry = frameImageCache.get(ref.sheet);
     const draw = (img: HTMLImageElement) => {
       if (!img.naturalWidth) {
         atlas.failedCells += 1;
@@ -638,28 +662,27 @@ function frameAtlas(kind: "customer" | "staff", id: string, srcs: string[]): Fra
       if (!g) return;
       const col = i % cols;
       const row = Math.floor(i / cols);
-      const drawW = img.naturalWidth * scale;
-      const drawH = img.naturalHeight * scale;
+      const drawW = ref.w * scale;
+      const drawH = ref.h * scale;
       const x = col * (cellW + pad * 2) + pad
         + Math.round((cellW - drawW) / 2);
       const y = row * (cellH + pad * 2) + pad;
       g.clearRect(col * (cellW + pad * 2), row * (cellH + pad * 2),
         cellW + pad * 2, cellH + pad * 2);
-      g.drawImage(img, x, y, drawW, drawH);
+      g.drawImage(img, ref.x, ref.y, ref.w, ref.h, x, y, drawW, drawH);
       atlas.canvasCells += 1;
       atlas.loadedCells += 1;
       queueAtlasUpload(atlas);
-      frameImageCache.delete(src);
     };
     // 開場已全部讀取完成時同步畫入，人物出生第一幀就有圖；
     // 強制進場等例外情況才等圖片到達後補畫。
     if (entry && entry.img.complete && entry.img.naturalWidth > 0) draw(entry.img);
     else {
-      if (entry && entry.img.complete) frameImageCache.delete(src);
-      void loadFrameImage(src).then(draw);
+      if (entry && entry.img.complete) frameImageCache.delete(ref.sheet);
+      void loadFrameImage(ref.sheet).then(draw);
     }
   };
-  srcs.forEach(drawCell);
+  refs.forEach(drawCell);
   // LRU 淘汰：不在場的 atlas 釋放 canvas 與 GPU 貼圖
   if (frameAtlasCache.size > ATLAS_CACHE_MAX) {
     const sorted = [...frameAtlasCache.values()]
@@ -687,8 +710,8 @@ const BLANK_TEX = (() => {
 })();
 
 /** 把立牌平面的 UV 指到 atlas 裡該幀的格子（換幀不換貼圖） */
-function setAtlasUv(geometry: THREE.PlaneGeometry, atlas: FrameAtlas, src: string) {
-  const idx = atlas.indexBySrc.get(src) ?? 0;
+function setAtlasUv(geometry: THREE.PlaneGeometry, atlas: FrameAtlas, ref: SpriteRef) {
+  const idx = atlas.indexBySrc.get(ref.key) ?? 0;
   const col = idx % atlas.cols;
   const row = Math.floor(idx / atlas.cols);
   const atlasW = atlas.cols * (atlas.cellW + atlas.pad * 2);
@@ -3074,20 +3097,24 @@ export function Hd2dStage(props: {
       look: new THREE.Vector3(),
     };
     const camRig = (aspect: number) => {
-      const fov = aspect >= 1.4 ? 36 : aspect >= 1 ? 40 : aspect >= 0.75 ? 45 : 48;
-      const targetW = aspect >= 1.4 ? 15.2 : aspect >= 1 ? 13.8 : aspect >= 0.75 ? 12.4 : 10.2;
+      // 手機直向專屬取景（P0）：aspect<0.9（含備料展開時的場景框）
+      // 一律直向 rig，距離上限收近放大攤位與前景座位/燈串，
+      // 不再被桌面寬景參數拉遠、前景空暗。
+      const portrait = aspect < 0.9;
+      const fov = aspect >= 1.4 ? 36 : aspect >= 1 ? 40 : portrait ? 48 : 45;
+      const targetW = aspect >= 1.4 ? 15.2 : aspect >= 1 ? 13.8 : portrait ? 10.2 : 12.4;
       const dist = THREE.MathUtils.clamp(
         (targetW / 2) / (Math.tan(THREE.MathUtils.degToRad(fov / 2)) * aspect),
-        9.5, aspect < 0.75 ? 14.4 : 18.5,
+        9.5, portrait ? 13.0 : 18.5,
       );
       const lookX = aspect < 0.8 ? -1.15 : -0.55;
       camRigState.fov = fov;
       camRigState.pos.set(
         lookX + 1.15,
-        (aspect < 0.75 ? 2.15 : 2.55) + Math.max(0, dist - 10) * 0.13,
+        (portrait ? 2.3 : 2.55) + Math.max(0, dist - 10) * 0.13,
         dist * 0.94,
       );
-      camRigState.look.set(lookX, aspect < 0.75 ? 1.5 : 2.02, -1.7);
+      camRigState.look.set(lookX, portrait ? 1.78 : 2.02, -1.7);
       return camRigState;
     };
 
@@ -3346,10 +3373,10 @@ export function Hd2dStage(props: {
         });
         // 整套幀圖一張 atlas（見 frameAtlas 說明）：換幀只改 UV，
         // 不逐張換貼圖、不常駐 490 張 canvas。
-        const atlas = frameAtlas("customer", c.lookId, lookFrameSrcs(c.lookId));
+        const atlas = frameAtlas("customer", c.lookId, lookFrameRefs(c.lookId));
         activeAtlasKeys.add(atlas.key);
-        if (src !== rigC.lastSrc || atlas.key !== rigC.lastAtlasKey) {
-          rigC.lastSrc = src;
+        if (src.key !== rigC.lastSrc || atlas.key !== rigC.lastAtlasKey) {
+          rigC.lastSrc = src.key;
           rigC.lastNextSrc = "";
           rigC.lastAtlasKey = atlas.key;
           if (rigC.body.material.map !== atlas.texture) {
@@ -3364,8 +3391,8 @@ export function Hd2dStage(props: {
             rigC.body2.material.needsUpdate = true;
           }
         }
-        if (nextSrc !== rigC.lastNextSrc || atlas.key !== rigC.lastAtlasKey) {
-          rigC.lastNextSrc = nextSrc;
+        if (nextSrc.key !== rigC.lastNextSrc || atlas.key !== rigC.lastAtlasKey) {
+          rigC.lastNextSrc = nextSrc.key;
           setAtlasUv(rigC.geometry2, atlas, nextSrc);
         }
         rigC.body.visible = atlas.ready;
@@ -3471,10 +3498,10 @@ export function Hd2dStage(props: {
           staffId: s.id, role: s.role, busy: s.busy,
           cheering: s.cheering, moving: s.moving, clock: frame.clock, seed,
         });
-        const atlas = frameAtlas("staff", s.id, staffFrameSrcs(s.id));
+        const atlas = frameAtlas("staff", s.id, staffFrameRefs(s.id));
         activeAtlasKeys.add(atlas.key);
-        if (src !== rigS.lastSrc || atlas.key !== rigS.lastAtlasKey) {
-          rigS.lastSrc = src;
+        if (src.key !== rigS.lastSrc || atlas.key !== rigS.lastAtlasKey) {
+          rigS.lastSrc = src.key;
           rigS.lastNextSrc = "";
           rigS.lastAtlasKey = atlas.key;
           if (rigS.body.material.map !== atlas.texture) {
@@ -3487,8 +3514,8 @@ export function Hd2dStage(props: {
             rigS.body2.material.needsUpdate = true;
           }
         }
-        if (nextSrc !== rigS.lastNextSrc || atlas.key !== rigS.lastAtlasKey) {
-          rigS.lastNextSrc = nextSrc;
+        if (nextSrc.key !== rigS.lastNextSrc || atlas.key !== rigS.lastAtlasKey) {
+          rigS.lastNextSrc = nextSrc.key;
           setAtlasUv(rigS.geometry2, atlas, nextSrc);
         }
         rigS.body.visible = atlas.ready;

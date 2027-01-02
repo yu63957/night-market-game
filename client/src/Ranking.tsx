@@ -357,7 +357,7 @@ export function RankingPanel(props: {
                 轉成正式帳號就能正式挑戰上榜並領參賽獎勵，現在的進度會完整保留。
               </p>
               <button type="button" onClick={props.onConvert}
-                className="pixel-btn mt-2.5 min-h-[46px] w-full bg-[var(--vermillion)] px-4 py-2.5 font-black text-white sm:min-h-0">
+                className="pixel-btn mt-2.5 min-h-[46px] w-full ui-cta px-4 py-2.5 font-black sm:min-h-0">
                 轉正式帳號，正式挑戰
               </button>
             </div>
@@ -366,21 +366,21 @@ export function RankingPanel(props: {
               <p className="text-[13px] font-black text-[var(--dim)]">
                 試玩成績（不上榜，若上榜約第 {trialResult.rank} 名）
               </p>
-              <p className={`pixel-title text-3xl ${trialResult.score >= 0 ? "text-[var(--accent)]" : "text-[var(--vermillion)]"}`}>
+              <p className={`pixel-title text-3xl ${trialResult.score >= 0 ? "text-[var(--accent)]" : "text-[var(--danger)]"}`}>
                 {trialResult.score >= 0 ? "+" : ""}{fmt(trialResult.score)} 元
               </p>
               <p className="mt-1 text-[13px] font-bold text-[var(--dim)] tabular-nums">
                 接待 {trialResult.served} 位・轉正式帳號可正式挑戰上榜＋領參賽獎勵，進度完整保留
               </p>
               <button type="button" onClick={props.onConvert}
-                className="pixel-btn mt-2.5 min-h-[46px] w-full bg-[var(--vermillion)] px-4 py-2.5 font-black text-white sm:min-h-0">
+                className="pixel-btn mt-2.5 min-h-[46px] w-full ui-cta px-4 py-2.5 font-black sm:min-h-0">
                 轉正式帳號，正式挑戰
               </button>
             </div>
           ) : data.challenge.myEntry ? (
             <div className="pixel-panel bg-[var(--surface)] px-3 py-3 text-center" role="status">
               <p className="text-[13px] font-black text-[var(--dim)]">今日成績（目前第 {data.challenge.myEntry.rank} 名）</p>
-              <p className={`pixel-title text-3xl ${data.challenge.myEntry.score >= 0 ? "text-[var(--accent)]" : "text-[var(--vermillion)]"}`}>
+              <p className={`pixel-title text-3xl ${data.challenge.myEntry.score >= 0 ? "text-[var(--accent)]" : "text-[var(--danger)]"}`}>
                 {data.challenge.myEntry.score >= 0 ? "+" : ""}{fmt(data.challenge.myEntry.score)} 元
               </p>
               <p className="mt-1 text-[13px] font-bold text-[var(--dim)] tabular-nums">
@@ -425,7 +425,7 @@ export function RankingPanel(props: {
                   <div className="mt-2 flex gap-1.5">
                     <button type="button" disabled={play.isPending}
                       onClick={() => play.mutate()}
-                      className="pixel-btn min-h-[48px] flex-1 bg-[var(--vermillion)] px-3 py-2.5 font-black text-white disabled:opacity-50 sm:min-h-0">
+                      className="pixel-btn min-h-[48px] flex-1 ui-cta px-3 py-2.5 font-black disabled:opacity-50 sm:min-h-0">
                       {play.isPending ? "結算中…" : props.isGuest ? "確定試玩！" : "確定挑戰！"}
                     </button>
                     <button type="button" disabled={play.isPending}
@@ -438,7 +438,7 @@ export function RankingPanel(props: {
               ) : (
                 <button type="button" onClick={() => setConfirmPlay(true)}
                   aria-label={props.isGuest ? "開始每日挑戰試玩" : "開始今日每日挑戰"}
-                  className="pixel-btn mt-3 flex min-h-[50px] w-full items-center justify-center gap-2 bg-[var(--vermillion)] px-4 py-3 text-[16px] font-black text-white sm:min-h-0">
+                  className="pixel-btn mt-3 flex min-h-[50px] w-full items-center justify-center gap-2 ui-cta px-4 py-3 text-[16px] font-black sm:min-h-0">
                   <Swords size={19} aria-hidden="true" />
                   {props.isGuest
                     ? "開始試玩（不上榜）"
