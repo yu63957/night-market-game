@@ -23,7 +23,7 @@ import {
   customerFrame, staffFrame, EMOTES, lookFrameRefs, staffFrameRefs, LOOK_SETS,
   type SpriteRef,
 } from "../Character";
-import bgStreet from "../assets/scene/bg-street.webp";
+import { countyBackground } from "../countyBackgrounds";
 import stallBack from "../assets/scene/stall-back.webp";
 import counterFront from "../assets/scene/counter-front.webp";
 import {
@@ -2574,6 +2574,9 @@ export function Hd2dStage(props: {
    *  上層據此在特寫客人頭上掛人名牌（2027-01-02 使用者：拉近鏡頭
    *  要有人名）。只在變化時呼叫，不逐幀通知。 */
   onFocusGuest?: (id: number | null) => void;
+  /** 目前進駐縣市 id：攤位後方背景依縣市換專屬地標圖（22 縣市各一張，
+   *  2027-01-02 使用者）。切換縣市只換貼圖，不重建舞台。 */
+  countyId?: string;
 }) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const frameRef = useRef(props.frame);
@@ -2584,6 +2587,8 @@ export function Hd2dStage(props: {
   focusGuestRef.current = props.onFocusGuest;
   const pausedRef = useRef(props.paused ?? false);
   pausedRef.current = props.paused ?? false;
+  const countyRef = useRef(props.countyId ?? "");
+  countyRef.current = props.countyId ?? "";
   const projRef = props.projectionRef;
 
   useEffect(() => {
@@ -2630,17 +2635,38 @@ export function Hd2dStage(props: {
     scene.fog = new THREE.Fog(0x272238, 14, 30);
     const camera = new THREE.PerspectiveCamera(38, 1.6, 3, 45) // near/far 收窄：舊 0.1/80 深度精度差，重疊立牌 z-fighting 閃爍;
 
-    // ---- 環境：遠景街道、兩側建築、地面、前景燈柱
-    const backdropTex = sceneCanvasTex(bgStreet);
-    backdropTex.repeat.set(1, 0.86);
-    backdropTex.offset.set(0, 0.14);
-    const backdrop = new THREE.Mesh(
-      new THREE.PlaneGeometry(48, 17),
+    // ---- 環境：縣市專屬遠景（22 縣市各一張地標背景）、地面、前景燈柱
+    // 平面 36×17：與貼圖取樣區（全寬 × 高 86%）長寬比幾乎一致，
+    // 地標不被橫向拉寬；舊版 48 寬手機直向只看得到中央約兩成，
+    // 縣市地標常被裁掉，36 寬看得到約三成、桌面約三分之二。
+    // 中心 y 4.6 讓地標頂部（101/大佛/熱氣球）進得了畫面上緣。
+    const backdropMat = new THREE.MeshBasicMaterial({
       // fog:false——背景在霧的遠端，開霧整片街道被吃成暗紫（使用者截圖）；
       // 背景圖本身已有夜色，染色只輕壓不蓋掉店面燈光。
-      new THREE.MeshBasicMaterial({ map: backdropTex, color: 0xb9c1d9, fog: false }),
+      color: 0xb9c1d9, fog: false,
+    });
+    let backdropCounty = "";
+    const applyBackdrop = (countyId: string) => {
+      backdropCounty = countyId;
+      const tex = sceneCanvasTex(countyBackground(countyId));
+      tex.repeat.set(1, 0.86);
+      tex.offset.set(0, 0.14);
+      const swap = () => {
+        if (backdropCounty !== countyId) return;
+        backdropMat.map = tex;
+        backdropMat.needsUpdate = true;
+      };
+      // 切換縣市時新圖還沒載完就先留舊背景，不閃佔位棕色；
+      // 首掛載沒有舊圖可留，直接上佔位圖等載入完成自動換真圖。
+      if (tex.userData.ready || !backdropMat.map) swap();
+      else void (tex.userData.readyPromise as Promise<void> | undefined)?.then(swap);
+    };
+    applyBackdrop(countyRef.current);
+    const backdrop = new THREE.Mesh(
+      new THREE.PlaneGeometry(36, 17),
+      backdropMat,
     );
-    backdrop.position.set(0, 5.2, -9.4);
+    backdrop.position.set(0, 4.6, -9.4);
     scene.add(backdrop);
     const groundMat = new THREE.MeshStandardMaterial({
       map: groundTex(frameRef.current), roughness: 0.52, metalness: 0.05,
@@ -3170,6 +3196,8 @@ export function Hd2dStage(props: {
     const loop = (now: number, gen = loopGen, schedule = true, force = false) => {
       if (disposed || gen !== loopGen) return;
       if (schedule) raf = requestAnimationFrame((t) => loop(t, gen));
+      // 切換縣市即換背景貼圖（暫停中也換，成長預覽擷取才不會是舊縣市）
+      if (countyRef.current !== backdropCounty) applyBackdrop(countyRef.current);
       // 面板開啟暫停：不渲染、不推進 elapsed，關閉後無縫恢復
       if (pausedRef.current && !force) { last = now; return; }
       // 鎖 60fps：桌面高更新率螢幕（144/240Hz）若照 rAF 全速跑，

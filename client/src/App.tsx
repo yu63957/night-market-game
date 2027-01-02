@@ -8,7 +8,7 @@ import {
 import { api, type ApiResponse } from "./api";
 import { Scene, MoodFace, DishIcon, DecorArt, type NightScript, type SceneMode } from "./Scene";
 import stallBackImg from "./assets/scene/stall-back.webp";
-import bgStreetImg from "./assets/scene/bg-street.webp";
+import { COUNTY_BACKGROUND_LANDMARK, countyBackground } from "./countyBackgrounds";
 import counterFrontImg from "./assets/scene/counter-front.webp";
 import keyVisualImg from "./assets/scene/key-visual.webp";
 import flipCrowdImg from "./assets/flip/flip-crowd.webp";
@@ -92,10 +92,11 @@ const FIELDS = {
   },
 } as const;
 
-// 宿主底部導覽列預留區（OneScreen 欄位下方）也鋪街道圖，
-// 場景延伸到畫面最底，不留一整條平黑空帶。
+// 宿主底部導覽列預留區（OneScreen 欄位下方）也鋪縣市背景圖，
+// 場景延伸到畫面最底，不留一整條平黑空帶。進遊戲後依進駐縣市換圖
+// （見主元件 countyId effect），這裡先鋪起點縣市連江。
 if (typeof document !== "undefined") {
-  document.body.style.backgroundImage = `url(${bgStreetImg})`;
+  document.body.style.backgroundImage = `url(${countyBackground(undefined)})`;
 }
 
 type GameData = ApiResponse<typeof api, "getState">;
@@ -777,6 +778,24 @@ export function App() {
 
   const data = game.data;
   const unlock = data ? unlocksOf(data) : null;
+  // 畫面底圖（宿主底部預留區＋OneScreen 外圍）跟進駐縣市走：
+  // 22 縣市各一張專屬背景，切換縣市整片場景一起換。
+  const countyIdNow = data?.state.countyId;
+  useEffect(() => {
+    if (!countyIdNow) return;
+    // 先暖進瀏覽器快取，場景貼圖與底圖換上時不閃佔位色
+    const warm = new Image();
+    warm.src = countyBackground(countyIdNow);
+    const url = `url(${countyBackground(countyIdNow)})`;
+    document.body.style.backgroundImage = url;
+    document.body.style.backgroundSize = "cover";
+    document.body.style.backgroundPosition = "50% 100%";
+    document.documentElement.style.backgroundImage = url;
+    document.documentElement.style.backgroundSize = "cover";
+    document.documentElement.style.backgroundPosition = "50% 100%";
+    // session 一併當依賴：登出再登入同一縣市時 countyId 沒變，
+    // 但登入畫面卸載會把底圖還原成起點縣市，要重新套用目前縣市。
+  }, [countyIdNow, session]);
   // 未開放的速度不給用：目前速度超過已開放上限就降回可用最高速
   useEffect(() => {
     if (!data) return;
@@ -865,7 +884,9 @@ export function App() {
     void warmAssets(
       [
         ...ALL_SHEET_SRCS,
-        bgStreetImg, stallBackImg, counterFrontImg,
+        // 縣市背景只暖目前進駐那張（22 張全暖要多載 3.7MB）；
+        // 切換縣市前地圖預覽圖已先載入該縣市背景，換圖不閃爍。
+        countyBackground(data?.state.countyId), stallBackImg, counterFrontImg,
         ...Object.values(EMOTES),
       ],
       (ratio) => { if (!cancelled) setBootAssets(ratio); },
@@ -1761,7 +1782,7 @@ export function App() {
   return (
     <>
     <OneScreen id="night-market-root" maxWidth="100%" className="relative overflow-hidden bg-[var(--bg)] text-[var(--text)]"
-      style={{ backgroundImage: `url(${bgStreetImg})`, backgroundSize: "cover", backgroundPosition: "50% 100%" }}>
+      style={{ backgroundImage: `url(${countyBackground(s.countyId)})`, backgroundSize: "cover", backgroundPosition: "50% 100%" }}>
       {/* fullscreen game stage: scene fills the screen, every control
           floats on top of it like a game HUD / command window.
           Dialogs below are absolute (not fixed) inside this OneScreen so
@@ -1865,6 +1886,7 @@ export function App() {
             onSfx={(kind) => { if (kind === "order") sfx.order(); else sfx.soldOut(); }}
             qualityMode={qualityMode}
             paused={tab === "growth"}
+            countyId={s.countyId}
           />
           {/* 成長面板開啟：場景凍結當背景並壓暗，焦點在右側面板，
               左側不再是一片空畫面（體力條等標記已在 Scene 隱藏） */}
@@ -4403,6 +4425,18 @@ function CountyMapPanel({ data, switching, onSwitch }: {
           人潮 ×{selected.crowd.toFixed(2)}・租金 ×{selected.rent.toFixed(2)}・價格容忍 ×{selected.priceTol.toFixed(2)}
 
         </p>
+        {/* 縣市專屬背景預覽：22 縣市各一張，進駐後攤位後方就是這片街景；
+            預覽同時把圖暖進快取，切換進駐換圖不閃爍 */}
+        <figure className="relative mt-2 overflow-hidden border-2 border-[#211e29]" style={{ borderRadius: 8 }}>
+          <img src={countyBackground(selected.id)}
+            alt={`${selected.name}・${selected.market}進駐背景：${COUNTY_BACKGROUND_LANDMARK[selected.id] ?? ""}`}
+            draggable={false}
+            className="aspect-[16/9] w-full object-cover" />
+          <figcaption className="absolute bottom-1.5 left-1.5 bg-[#14101f]/80 px-1.5 py-0.5 text-[11px] font-black text-[#f6d9a0]"
+            style={{ borderRadius: 5 }}>
+            進駐背景・{COUNTY_BACKGROUND_LANDMARK[selected.id] ?? selected.market}
+          </figcaption>
+        </figure>
         {selLocked ? (
           <p className="mt-1.5 text-[13px] font-bold text-[var(--dim)]">
             把任一難度 {selected.tier - 1} 縣市挑戰到 S 級，即可解鎖難度 {selected.tier} 全部縣市。
@@ -4472,6 +4506,8 @@ function CountyMapPanel({ data, switching, onSwitch }: {
                   : "border-[#211e29] bg-[var(--surface)]"
                 } ${locked ? "opacity-55" : ""}`}
                 style={{ borderRadius: 9 }}>
+                <img src={countyBackground(c.id)} alt="" draggable={false} loading="lazy"
+                  className="h-8 w-14 shrink-0 border border-[#211e29] object-cover" style={{ borderRadius: 5 }} />
                 <span className="min-w-0 flex-1 truncate">{c.name}・{c.market}</span>
                 <span className="shrink-0 text-[11px] text-[var(--dim)]">難度 {c.tier}</span>
                 {current && <MapPin size={13} className="shrink-0 text-[var(--mint)]" aria-hidden="true" />}
@@ -6810,9 +6846,9 @@ function LoginScreen({ onLogin }: { onLogin: (s: Session) => void }) {
     document.documentElement.style.backgroundSize = "cover";
     document.documentElement.style.backgroundPosition = "50% 100%";
     return () => {
-      document.body.style.backgroundImage = `url(${bgStreetImg})`;
+      document.body.style.backgroundImage = `url(${countyBackground(undefined)})`;
       document.body.style.backgroundSize = "cover";
-      document.documentElement.style.backgroundImage = `url(${bgStreetImg})`;
+      document.documentElement.style.backgroundImage = `url(${countyBackground(undefined)})`;
       document.documentElement.style.backgroundSize = "cover";
       document.documentElement.style.backgroundPosition = "50% 100%";
     };

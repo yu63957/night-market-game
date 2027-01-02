@@ -147,6 +147,8 @@ type SceneProps = {
   qualityMode?: QualityMode;
   /** 暫停主場景渲染（成長面板開啟時） */
   paused?: boolean;
+  /** 目前進駐縣市 id：背景依縣市換專屬地標圖 */
+  countyId?: string;
 };
 
 type Mood = "curious" | "happy" | "neutral" | "impatient" | "angry" | "delighted" | "sad";
@@ -2532,6 +2534,7 @@ export function Scene(props: SceneProps) {
         projectionRef={projectionRef}
         onFallback={() => {}}
         onFocusGuest={setFocusGuestId}
+        countyId={p.countyId}
       />
 
       {/* 員工狀態泡泡與體力條（投影到立牌頭上，不標崗位）；
