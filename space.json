@@ -1,8 +1,0 @@
-{
-  "description": "Taiwan night market stall management game, latest version test space with new character art.",
-  "entry": "client/dist/index.html",
-  "name": "老闆來一份 最新版試跑",
-  "platformVersion": 33,
-  "runtime": "typescript",
-  "slug": "lao-ban-lai-yi-fen-zui-xin-ban-shi-pao"
-}

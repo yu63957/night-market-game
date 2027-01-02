@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { OneScreen } from "@hatch/space-sdk/client";
+import { OneScreen } from "./OneScreen";
 import {
   Armchair, BookOpen, Bug, CalendarCheck, Camera, Check, ChefHat, ChevronDown, ChevronUp, CircleUserRound, CodeXml, Coins, Copy, Dices, Download, Droplets, FastForward, Flame, Footprints, Gauge, Ghost, Hand, HandPlatter, Heart, History, House, LifeBuoy, Crown, KeyRound, Layers, Lock, LogOut, Map as MapIcon, MapPin, Medal, Megaphone, MessageCircle, Minus, Moon, Package, Palette, PersonStanding, Play, Plus, RotateCcw, Settings, Share2, ShieldCheck, ShoppingBag, Sparkles, Star, Store, Tag, Timer, Trash2, TrendingDown, TrendingUp, Trophy, Users, UtensilsCrossed, Volume2, VolumeX, Waves, X, Zap
 } from "lucide-react";
-import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
-import type { Actions } from "../../server/src/actions";
 import { api, type ApiResponse } from "./api";
 import { Scene, MoodFace, DishIcon, DecorArt, type NightScript, type SceneMode } from "./Scene";
 import stallBackImg from "./assets/scene/stall-back.webp";
@@ -62,7 +60,39 @@ import { shareStatsCard } from "./shareCard";
 import { readJson, readNumberMap, removeStorage, writeJson } from "./storage";
 import { formatCompact, formatNumber, todayLocal } from "./format";
 
-const FIELDS = actionFields<typeof Actions>();
+// Standalone: form field attributes (autocomplete hints) that the Muse
+// macro used to generate. Only the fields actually spread in JSX matter.
+const FIELDS = {
+  renameStall: { name: { name: "stallName", autoComplete: "off", maxLength: 24 } },
+  setLaunchInfo: { supportContact: { name: "supportContact", autoComplete: "off" } },
+  setDonate: {
+    url: { name: "donateUrl", autoComplete: "off", inputMode: "url" as const },
+    goal: { name: "donateGoal", autoComplete: "off", inputMode: "numeric" as const },
+    raised: { name: "donateRaised", autoComplete: "off", inputMode: "numeric" as const },
+    note: { name: "donateNote", autoComplete: "off" },
+  },
+  createAccount: {
+    username: { name: "username", autoComplete: "username" },
+    password: { name: "password", autoComplete: "new-password" },
+    stallName: { name: "stallName", autoComplete: "off", maxLength: 24 },
+  },
+  login: {
+    username: { name: "username", autoComplete: "username" },
+    password: { name: "password", autoComplete: "current-password" },
+  },
+  convertGuest: {
+    username: { name: "username", autoComplete: "username" },
+    password: { name: "password", autoComplete: "new-password" },
+  },
+  changePassword: {
+    currentPassword: { name: "currentPassword", autoComplete: "current-password" },
+    newPassword: { name: "newPassword", autoComplete: "new-password" },
+  },
+  deleteAccount: {
+    confirmText: { name: "confirmText", autoComplete: "off" },
+    password: { name: "password", autoComplete: "current-password" },
+  },
+} as const;
 
 // 宿主底部導覽列預留區（OneScreen 欄位下方）也鋪街道圖，
 // 場景延伸到畫面最底，不留一整條平黑空帶。

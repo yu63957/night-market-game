@@ -1,11 +1,10 @@
 node_modules/
-.bun-cache/
 client/dist/
 server/dist/
-*.tsbuildinfo*
-app.db
-app.db-shm
-app.db-wal
-blobs/
+data/
+*.db
+*.db-wal
+*.db-shm
 .env
-.env.*
+.bun-cache/
+.tsbuildinfo*

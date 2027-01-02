@@ -2,7 +2,7 @@
 // All simulation runs server-side; the client renders state + catalog and
 // sends the player's nightly decisions. One save row (id=1) holds JSON state.
 
-import { defineAction, z, type ActionsModule, type Ctx } from "@hatch/space-sdk";
+import { defineAction, z, type ActionsModule, type Ctx } from "./sdk";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import * as schema from "./schema";
 
